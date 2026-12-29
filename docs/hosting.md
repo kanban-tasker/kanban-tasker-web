@@ -20,7 +20,7 @@ corepack yarn install --immutable
 corepack yarn build
 ```
 
-Serve the contents of `dist/` at the site root. Include [LICENSE.txt](../LICENSE.txt), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and [THIRD_PARTY_LICENSES.txt](../THIRD_PARTY_LICENSES.txt) beside `index.html` after each manual build. The Dockerfile includes these files automatically.
+Serve the contents of `dist/` at the site root. The [Vite build](../vite.config.ts) includes [LICENSE.txt](../LICENSE.txt), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and [THIRD_PARTY_LICENSES.txt](../THIRD_PARTY_LICENSES.txt) beside `index.html`. Keep those files together when publishing a static build or packaging a container.
 
 ### Routing order
 

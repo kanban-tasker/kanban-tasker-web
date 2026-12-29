@@ -1,6 +1,8 @@
 # Kanban Tasker web client
 
-This React and TypeScript client connects to your own Kanban Tasker API. Plan work in Today, Boards, lists and the scheduler. The server stores workspace data, authenticates members and decides which features each account can use. A basic installation needs no Billing service, payment account or Admin site.
+Plan work in Today, Boards, lists and the scheduler. This React and TypeScript client connects to a Kanban Tasker API that stores workspace data, authenticates members and enforces access. You can run the client and API without Billing, a payment account or an Admin site.
+
+[First run](#first-run) · [Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Contributing](CONTRIBUTING.md)
 
 ![Spring planting board with tasks in Backlog, Ready, In progress and Done](docs/images/boards.png)
 
@@ -10,10 +12,22 @@ _A fictional community garden project on an independent server with Billing disa
 
 | Goal | Start with |
 | --- | --- |
-| Check the UI without a server | [Run synthetic tests](#checks) with Node and Chromium. |
+| Try the UI without an API or sign-in credentials | [Run a browser test](#try-the-client-without-an-api) with fictional records. |
 | Sign in and save test records | [Start the disposable stack](#run-the-local-stack) with Docker Compose and the API checkout. |
 | Edit the React client with live reload | [Run Vite](#develop-against-the-api) alongside the loopback API and identity service. |
 | Connect to your own infrastructure | Choose [single sign-on or direct providers](docs/configuration.md) and [configure your web host](docs/hosting.md). |
+
+### Try the client without an API
+
+From this checkout, use Node 24 and Corepack with the pinned Yarn 4.12.0. Playwright starts a temporary loopback server and supplies the test data.
+
+```sh
+corepack yarn install --immutable
+corepack yarn playwright install chromium
+corepack yarn playwright test tests/browser/tasks/taskChecklistSave.test.ts
+```
+
+The two tests check that an uncertain save never adds a step twice, at phone and desktop widths. Add `--headed` to watch them run. For an interactive workspace that keeps your changes, use the local stack below.
 
 ### Run the local stack
 
@@ -52,7 +66,7 @@ Enable only the Microsoft, Google or Apple registrations you own. Match the API'
 
 ## Static hosting
 
-`corepack yarn build` writes `dist/`. Serve it at the site root. A static build defaults to the page origin for API calls. See [hosting and troubleshooting](docs/hosting.md) for a standalone Docker build, reverse proxy ordering, access checks and upgrades.
+`corepack yarn build` writes `dist/`, including the three [license and notice files](docs/hosting.md#static-build). Serve the entire directory at the site root. A static build defaults to the page origin for API calls. See [hosting and troubleshooting](docs/hosting.md) for a standalone Docker build, reverse proxy ordering, access checks and upgrades.
 
 ## Checks
 
@@ -80,7 +94,7 @@ The [MIT license](LICENSE.txt) covers the original code and neutral sample artwo
 
 ## Project guides
 
-[Architecture and tests](docs/development.md) · [Settings and sign-in](docs/configuration.md) · [Hosting and troubleshooting](docs/hosting.md) · [Android App Links](examples/android-app-links/README.md)
+[Architecture](docs/architecture.md) · [Development and tests](docs/development.md) · [Settings and sign-in](docs/configuration.md) · [Hosting and troubleshooting](docs/hosting.md) · [Android App Links](examples/android-app-links/README.md)
 
 [Compatibility and upgrades](COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md) · [Getting help](SUPPORT.md) · [Private reporting](SECURITY.md) · [Changes](CHANGELOG.md)
 
