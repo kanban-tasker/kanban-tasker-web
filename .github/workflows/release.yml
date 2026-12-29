@@ -1,0 +1,97 @@
+name: Release
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: platform-release-main
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: >-
+      github.repository == 'kanban-tasker/kanban-tasker-web-react' && github.repository_id == '1517100143' &&
+      github.event.repository.visibility == 'public' && !github.event.repository.fork &&
+      github.event.pull_request.merged && github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      notes: ${{ steps.version.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gittools/actions/gitversion/setup@220647997b450f3e9364b6cf6a357197f17d924b
+        with:
+          versionSpec: 6.8.0
+      - id: version
+        env:
+          BRANCH: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BRANCH" =~ ^(release|hotfix)/[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$MERGE"
+          test "$(git rev-parse "$MERGE^2")" = "$HEAD_SHA"
+          version() {
+            "$GITVERSION_PATH/dotnet-gitversion" /config GitVersion.yml /nonormalize /nocache /nofetch /output json "$@" |
+              jq -er --arg sha "$(git rev-parse HEAD)" --arg name "$(git branch --show-current)" 'select(.Sha==$sha and .BranchName==$name) | .SemVer'
+          }
+          git switch -C "$BRANCH" "$HEAD_SHA"
+          beta=$(version)
+          [[ "$beta" == "${BRANCH#*/}-beta."* ]]
+          git switch -C main "$MERGE"
+          stable=$(version /overrideconfig 'tag-prefix=[vV]?')
+          test "$stable" = "${BRANCH#*/}"
+          python3 -I scripts/release-notes.py react "$BRANCH" "$HEAD_SHA" "$MERGE" "$stable" > "$RUNNER_TEMP/notes.md"
+          echo "tag=v$stable" >> "$GITHUB_OUTPUT"
+          echo "notes=$(base64 -w0 "$RUNNER_TEMP/notes.md")" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the verified stable merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          NOTES: ${{ needs.verify.outputs.notes }}
+          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$TAG" == "v${BRANCH#*/}" ]]
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$MERGE"
+          echo "$NOTES" | base64 -d > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
+            gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$MERGE" --silent
+          fi
+          check_tag() {
+            test "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)" = "$MERGE"
+          }
+          check_tag
+          if ! gh release view "$TAG" --json tagName >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+          fi
+          check_tag
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,body |
+            jq -e --arg tag "$TAG" --rawfile notes "$RUNNER_TEMP/notes.md" '.tagName == $tag and (.isDraft or .isPrerelease | not) and (.body | gsub("\r";"") | contains($notes | rtrimstr("\n")))' >/dev/null
+
+  sync-main-to-develop:
+    needs: release
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/sync-main-to-develop.yml

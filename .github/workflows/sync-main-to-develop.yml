@@ -1,0 +1,28 @@
+name: Sync Main To Develop
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Published stable release tag to synchronize
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  synchronize:
+    if: >-
+      github.repository == 'kanban-tasker/kanban-tasker-web-react' && github.repository_id == '1517100143' &&
+      github.event.repository.visibility == 'public' && !github.event.repository.fork &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.merged &&
+        github.event.pull_request.head.repo.id == github.event.repository.id && github.base_ref == 'main'))
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: gaia-framework/.github/.github/workflows/sync-release.yml@857a29848d566ed737126f5d39b10b83fc7e8132
+    with:
+      release-tag: ${{ inputs.release-tag || '' }}
+      auto-merge: false
