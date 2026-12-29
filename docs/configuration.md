@@ -1,0 +1,121 @@
+# Browser configuration and sign-in
+
+[First run](../README.md#first-run) · [Hosting](hosting.md) · [Developer checks](development.md)
+
+Choose one independent sign-in mode and configure the same installation on the API. Login and the Billing profile are separate decisions. The API enforces membership, access policies and [plan limits](development.md#account-and-plan-behavior).
+
+## How settings load
+
+Use an ignored `.env.local` at the repository root for development. Restart Vite after changes. Rebuild static files after changing build inputs. The [settings reader](../src/config/env.ts) evaluates each key at startup in this order.
+
+1. A string on `window._env_` provided by the web host **before the entry module**.
+2. The Vite value baked into the bundle.
+3. The default in the table below.
+
+Values are trimmed. Empty strings and unresolved placeholders such as `$VITE_API_SCOPE` fall through. A blank runtime value cannot clear a build value. Only the text `true`, ignoring case, enables a browser flag. Use the string `"false"` to override a true flag. The shipped [HTML](../index.html) does not load a runtime settings file automatically. A host providing its own script can set individual properties, for example the following.
+
+```js
+window._env_ = {
+  VITE_API_BASE_URL: "https://api.example.invalid",
+  VITE_AUTH_MODE: "oidc",
+  VITE_GOOGLE_SIGN_IN_ENABLED: "false"
+}
+```
+
+All browser settings, build arguments and runtime files are public. Keep private keys, client secrets, cookies, payment tokens and generated test identities on the server. Use a dedicated web origin and registrations for each installation.
+
+## Browser inputs
+
+Every name in this table works as a Vite key and a runtime string key. The final column identifies build arguments accepted by [the community Dockerfile](../community/Dockerfile).
+
+| Setting | Default and effect | Docker build |
+| --- | --- | --- |
+| `VITE_AUTH_MODE` | `oidc` except in Vite test mode, where it is `providers`. Independent choices are `oidc` and `direct`. See the mode notes below. | Use `BOARDS_SIGN_IN_MODE` instead |
+| `VITE_API_BASE_URL` | `http://127.0.0.1:51470` in Vite development mode. Otherwise the page origin. Supply only the origin, without credentials, path, query or fragment. | Same name |
+| `VITE_DEPLOYMENT_ENVIRONMENT` | `development` even for a release build. Select `development`, `play-local`, `staging` or `production`. Controls Google checks and the staging indicator. | Same name |
+| `VITE_MICROSOFT_SIGN_IN_ENABLED` | `false` for direct sign-in. Enables Microsoft in that mode. | Same name |
+| `VITE_ENTRA_CLIENT_ID` | All-zero UUID placeholder. Replace with the public Microsoft SPA application UUID. | Same name |
+| `VITE_ENTRA_TENANT_ID` | `common`. Use the directory identifier or domain matching the API registration. | Same name |
+| `VITE_API_SCOPE` | `api://00000000-0000-0000-0000-000000000000/access_as_user` placeholder. Use the full delegated API scope. | Same name |
+| `VITE_GOOGLE_SIGN_IN_ENABLED` | `false`. Enables Google client validation at startup. Keep disabled for OIDC. | Same name |
+| `VITE_GOOGLE_CLIENT_ID` | Empty. Public Google web client ID accepted by your API. | Same name |
+| `VITE_APPROVED_GOOGLE_CLIENT_ID` | Empty. Independently approved production Google web client ID. | Same name |
+| `VITE_APPROVED_TEST_GOOGLE_CLIENT_ID` | Empty. Approved Google web client ID for staging and play-local. | Same name |
+| `VITE_APPLE_SIGN_IN_ENABLED` | `false` for direct sign-in. Enables the Apple authorization flow in that mode. | Same name |
+| `VITE_APP_VERSION` | `development`. Public version attached to feedback. | Unavailable |
+| `VITE_KANBAN_SURFACE` | `custom`. Read as metadata. This client does not select a server, plan or sign-in policy from it. | Unavailable |
+| `VITE_LOCAL_DEV_USER` | `local-dev@example.invalid`. Fictional identity used only by the development authentication adapter. | Unavailable |
+| `VITE_USE_HTTPS_FOR_LOCAL_API` | `false`. Legacy fallback selector in [the API client](../src/services/kanbanApi.ts) for `http://localhost:5002` or `https://localhost:7002`. Normal configuration always supplies an API origin first. Change `VITE_API_BASE_URL` to choose the endpoint. | Unavailable |
+
+The Docker build defaults `BOARDS_SIGN_IN_MODE` to `oidc` and accepts only `oidc` or `direct`. Direct builds require at least one provider flag literally equal to `true`. The build context [excludes local settings](../community/Dockerfile.dockerignore). Rebuild after changing arguments. Setting variables on a running Nginx container cannot regenerate the bundle. `BOARDS_WEB_DIR` is a separate API Compose input locating this checkout. It defaults to `../kanban-tasker-web-react`.
+
+### Mode and origin checks
+
+- `oidc` and `direct` select independent behavior. Use HTTPS for both web and API origins outside loopback. The local origins may use HTTP on `127.0.0.1`, `localhost` or `[::1]`. Keep schemes, hosts and ports consistent with your registrations.
+- `providers` and `browser-session` retain the managed client behavior, including its provider and plan presentation. These modes do not use the independent Microsoft and Apple button switches. The API setting `Authentication__Mode=Providers` corresponds to **`direct`** in the independent browser.
+- `local-dev` is a development fixture. It requires Vite's `DEV` flag, the `development` deployment environment and two loopback origins. The supported independent API rejects local development authentication. Use a real local OIDC session for integration tests.
+- Vite supplies `import.meta.env.MODE` and `import.meta.env.DEV`. An unrecognized authentication mode fails startup. Deployment environment and Vite mode have separate purposes.
+
+## Single sign-on
+
+For the disposable installation the Vite development defaults already point to the local API. To make those values explicit, use the following in `.env.local`.
+
+```dotenv
+VITE_AUTH_MODE=oidc
+VITE_API_BASE_URL=http://127.0.0.1:51470
+VITE_GOOGLE_SIGN_IN_ENABLED=false
+```
+
+On the API select `Authentication__Mode=Oidc`. Set `Authentication__Oidc__Authority`, `Authentication__Oidc__ClientId`, `Authentication__Oidc__ApiOrigin` and `Authentication__Oidc__WebOrigin`. Keep any required client secret there. The browser opens the API's `/signin` endpoint. Register the **API origin** followed by `/signin-oidc` at the issuer. The API validates the identity and returns the browser to the web origin.
+
+For both independent modes configure the exact web origin in `Cors__AllowedOrigins__0` on the API. If browser session origins are configured separately, include it in `Authentication__BrowserSessions__AllowedOrigins__0` too. Prefer same-site HTTPS origins and allow credentialed requests. Match the server's access policy to your intended accounts.
+
+## Direct sign-in
+
+Select `Authentication__Mode=Providers` on the API and set `Installation__ApiOrigin` to its public origin for file transfers. Use the API repository's provider installation guide for allowed identities, tenant and audience validation, browser sessions and callbacks. Enable only the providers you own on both sides. This starting template has all buttons off. Replace the example origin and set at least one flag and its corresponding fields before use.
+
+```dotenv
+VITE_AUTH_MODE=direct
+VITE_API_BASE_URL=https://api.example.invalid
+VITE_DEPLOYMENT_ENVIRONMENT=staging
+VITE_MICROSOFT_SIGN_IN_ENABLED=false
+VITE_GOOGLE_SIGN_IN_ENABLED=false
+VITE_APPLE_SIGN_IN_ENABLED=false
+```
+
+| Provider | Registration and settings |
+| --- | --- |
+| Microsoft | Set `Authentication__Microsoft__Enabled=true` on the API. Register the web origin and its `/msal-popup.html` URL as SPA redirects. Set `VITE_ENTRA_CLIENT_ID` to the nonzero SPA UUID, `VITE_ENTRA_TENANT_ID` to the tenant and `VITE_API_SCOPE` to a delegated `api://` or `https://` scope such as `api://YOUR-API-APPLICATION-ID/access_as_user`. Grant consent. [MSAL settings](../src/security/msalConfig.ts) use the web origin for sign-out. |
+| Google | Set `Authentication__Google__Enabled=true` on the API. Register the exact web origin with Google. Match `VITE_GOOGLE_CLIENT_ID` to `Authentication__Google__ServerClientId`. Configure the allowed client IDs on the server. Preserve the same-origin button frame. |
+| Apple | Set `Authentication__AppleSignIn__Enabled=true` on the API. Keep the Services ID, signing key and team settings there. Register the API's HTTPS `/api/v1/auth/apple/callback`. Allow the web origin plus `/auth/callback` for sign-in and `/account` for linking and verification. [Android App Links](../examples/android-app-links/README.md) use a different callback. |
+
+### Google deployment checks
+
+When Google is enabled, [the startup policy](../src/config/googleEnvironmentPolicy.ts) checks a web client ID shaped like `digits-name.apps.googleusercontent.com`. Unknown environments fail direct Google sign-in at startup. Choose the correct deployment environment explicitly.
+
+| Environment | Required checks in addition to the client ID format |
+| --- | --- |
+| `development` | Independent origin rules apply. No approval pin required. |
+| `play-local` | Client ID matches `VITE_APPROVED_TEST_GOOGLE_CLIENT_ID`. Both origins use HTTP on `localhost` or `127.0.0.1`. |
+| `staging` | Matches `VITE_APPROVED_TEST_GOOGLE_CLIENT_ID`. Both origins use non-development HTTPS hosts. |
+| `production` | Matches `VITE_APPROVED_GOOGLE_CLIENT_ID`. Both origins use non-development HTTPS hosts. |
+
+Maintain the approved value separately from the enabled ID. In a disposable configuration, substitute a different sample client ID and confirm a protected mode refuses to start. Keep the API's provider validation active.
+
+## Test tooling inputs
+
+The following process values affect tests only. Leave optional flags unset for normal coverage. [Playwright](../playwright.config.ts) uses a single Chromium worker, zero retries and failure artifacts under `artifacts/playwright/`.
+
+| Input | Default and effect |
+| --- | --- |
+| `CI` | Unset locally. Any nonempty value rejects focused-only browser tests. |
+| `TZ` | [Vitest](../vitest.config.ts) sets this per date project to `UTC`, `America/New_York`, `Asia/Tokyo`, `America/Santiago` and `Australia/Lord_Howe`. Other projects use the process environment. |
+| `BOARD_LOADING_SCREENSHOT_DIR` | Unset. Directory for optional board loading PNGs. |
+| `BOARD_VIEW_SCREENSHOT_DIR` | Unset. Directory for optional board viewport PNGs. |
+| `KANBAN_OVERLAY_LARGE` | Off. `1` adds paged board overlay fixture rows. |
+| `KANBAN_OVERLAY_SLOW_CPU` | Off. `1` selects 6× CPU throttling in the overlay lifecycle test. |
+| `KANBAN_TEST_CPU_THROTTLE` | `1`. The bounded board window test also accepts `4` for a slower CPU. |
+| `KANBAN_TEST_KEYBOARD_PICKUP` | Off. `1` stops the bounded board window test after keyboard traversal, skipping later checks. |
+| `SCHEDULE_WINDOW_CPU_RATE` | `1`. Integer from 1 to 4 for the schedule window test's CPU throttle. |
+
+See [integration checks](development.md#disposable-integration-checks) for smoke script arguments and required local files.

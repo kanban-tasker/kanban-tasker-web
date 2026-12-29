@@ -1,0 +1,326 @@
+/* Kora: page-scoped presentation refinements. Shared rules in styles.css are unchanged. */
+
+/* Header sits on the page background like the other pages, keeping a divider because it holds controls. */
+.ai-page .ai-topbar,
+:root[data-theme='dark'] .ai-page .ai-topbar {
+  background: var(--kt-app-bg) !important;
+  border-bottom: 1px solid var(--kt-border);
+  container: kora-header / inline-size;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+
+.ai-page .ai-heading {
+  display: grid;
+  gap: 2px;
+}
+
+.ai-page .ai-heading > .MuiTypography-body2 {
+  overflow-wrap: anywhere;
+}
+
+.ai-page .ai-board-picker {
+  max-width: min(40%, 420px);
+  overflow-wrap: anywhere;
+}
+
+.ai-context-control {
+  position: relative;
+}
+
+.ai-page .ai-context-control > .MuiButton-root {
+  justify-content: flex-start;
+  padding-inline: 12px 36px;
+  text-align: start;
+  width: 100%;
+}
+
+.ai-context-control > svg {
+  color: var(--kt-accent);
+  inset-inline-end: 12px;
+  pointer-events: none;
+  position: absolute;
+  top: calc(50% - 8px);
+}
+
+.ai-page .ai-header-actions {
+  flex-shrink: 0;
+}
+
+/* Locked state: one banner, with history deletion as a quieter follow-up line. */
+.ai-page .ai-history-note {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  padding: 0 4px 0 16px;
+}
+
+.ai-page .ai-history-note .MuiButton-root {
+  flex: 0 0 auto;
+  text-transform: none;
+}
+
+.ai-page .ai-credit-locked-note {
+  display: block;
+  line-height: 1.4;
+}
+
+.ai-conversations-empty {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding-block: 20px;
+  text-align: center;
+}
+
+.ai-conversations-empty > svg {
+  color: var(--kt-muted);
+  margin-bottom: 6px;
+}
+
+/* Keep Chats reachable above the credit controls with enlarged text. */
+.ai-page .ai-side-panel {
+  overflow-y: auto;
+}
+
+.ai-page .ai-conversations-card {
+  min-height: min(12rem, 300px);
+}
+
+.ai-conversation-list .ai-conversation-row {
+  min-height: calc(2rem + 26px);
+}
+
+.ai-mobile-chats-panel .ai-conversation-list {
+  max-height: none;
+}
+
+.ai-mobile-chats-panel .ai-conversation-row {
+  grid-template-columns: minmax(0, 1fr) 40px;
+}
+
+.ai-mobile-chats-panel .ai-conversation-row button:last-child {
+  height: 40px;
+  width: 40px;
+}
+
+.ai-conversation-row button:focus-visible,
+.ai-chat-log:focus-visible {
+  outline: 2px solid var(--kt-accent);
+  outline-offset: -2px;
+}
+
+/* Hints read as secondary text in both themes (a dark rule otherwise forces full-strength text). */
+.ai-page .ai-conversations-empty .MuiTypography-caption,
+.ai-page .ai-credit-locked-note,
+:root[data-theme='dark'] .ai-page .ai-conversations-empty .MuiTypography-caption,
+:root[data-theme='dark'] .ai-page .ai-credit-locked-note {
+  color: var(--kt-muted);
+}
+
+.ai-page .ai-credit-pack-actions:empty {
+  display: none;
+}
+
+.ai-page .ai-status-stack:not(:empty) {
+  overflow-y: auto;
+}
+
+.ai-page .ai-chat-panel {
+  container: kora-chat / inline-size;
+  grid-template-rows: fit-content(40%) minmax(0, 1fr) fit-content(58%);
+}
+
+.ai-welcome-title {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.ai-empty-chat > .MuiTypography-body2 {
+  color: var(--kt-muted);
+  max-width: 46ch;
+  text-wrap: balance;
+}
+
+.ai-empty-chat .ai-empty-prompts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.ai-empty-chat .ai-empty-prompts .MuiChip-root {
+  background: var(--kt-surface-soft);
+  border-color: var(--kt-border);
+  border-radius: 10px;
+  color: var(--kt-text);
+  justify-content: flex-start;
+  min-height: 40px;
+  padding-inline: 12px;
+  width: 100%;
+}
+
+.ai-empty-chat .ai-empty-prompts .MuiChip-root:is(:hover, :focus-visible) {
+  background: var(--kt-soft-chip);
+  border-color: var(--kt-accent);
+}
+
+.ai-empty-chat .ai-empty-prompts .MuiChip-icon {
+  color: var(--kt-accent);
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.ai-empty-chat .ai-empty-prompts .MuiChip-label {
+  line-height: 1.4;
+  padding-inline: 10px 0;
+  text-align: start;
+}
+
+.ai-page .ai-composer {
+  align-items: end;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.ai-page .ai-composer:has(.ai-estimate-button) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.ai-page .ai-composer .MuiInputBase-root {
+  /* The textarea already limits rows. A fixed pixel cap clips enlarged text. */
+  max-height: none;
+  padding: 10px 12px;
+}
+
+.ai-page .ai-composer .MuiButton-root {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .ai-page .ai-board-picker {
+    grid-column: auto;
+    max-width: none;
+  }
+
+  .ai-page .ai-topbar > .MuiStack-root {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(11rem, 30%) auto;
+  }
+
+  .ai-page .ai-chat-shell {
+    gap: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .ai-page .ai-side-panel {
+    display: none !important;
+  }
+
+  .ai-page .ai-mobile-chats-button {
+    display: inline-flex !important;
+  }
+}
+
+@container kora-header (max-width: 35rem) {
+  .ai-page .ai-topbar > .MuiStack-root {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ai-page .ai-header-actions .MuiButton-root {
+    flex: 1;
+    min-height: 40px;
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ai-page .ai-empty-chat {
+    gap: 10px;
+  }
+
+  .ai-page .ai-chat-log {
+    padding: 14px 12px;
+    scrollbar-gutter: auto;
+  }
+}
+
+@media (max-height: 660px) {
+  .ai-page .ai-chat-log {
+    padding-block: 8px;
+  }
+
+  .ai-page .ai-empty-chat,
+  .ai-empty-chat .ai-empty-prompts {
+    gap: 6px;
+  }
+
+  .ai-page .ai-empty-chat {
+    max-width: 640px;
+  }
+
+  /* On short screens prioritize the send warning and four actions over the introduction.
+     Keep the introduction when suggestions are unavailable. */
+  .ai-empty-chat:has(.ai-empty-prompts:not(.blocked)) > .MuiTypography-body2 {
+    display: none;
+  }
+
+  .ai-empty-chat .ai-empty-prompts .MuiChip-label {
+    padding-block: 4px;
+  }
+
+  .ai-welcome-title {
+    flex-direction: row;
+  }
+
+  .ai-welcome-title .ai-empty-avatar {
+    height: 32px !important;
+    width: 32px !important;
+  }
+
+  .ai-welcome-title svg {
+    width: 18px;
+  }
+}
+
+@container kora-chat (max-width: 32rem) {
+  .ai-page .ai-composer {
+    padding: 10px;
+  }
+
+  .ai-page .ai-composer .MuiTextField-root {
+    grid-column: auto;
+  }
+
+  .ai-page .ai-composer .MuiButton-root {
+    padding-inline: 10px;
+  }
+
+  .ai-page .ai-composer:has(.ai-estimate-button) {
+    align-items: stretch;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+
+  .ai-page .ai-composer:has(.ai-estimate-button) .MuiTextField-root {
+    grid-column: 1 / -1;
+  }
+}
+
+@container kora-chat (max-width: 10rem) {
+  .ai-page .ai-composer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Window eviction restores a real row's pixel offset. Native anchoring must not
+   apply a second adjustment after that controlled restoration. */
+.ai-conversation-list,
+.ai-chat-log {
+  overflow-anchor: none;
+}

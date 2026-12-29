@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { expect, test, type Route } from '../../support/playwright';
+
+for (const width of [390, 1280]) {
+  test(`Task drawer preserves acknowledged writes and never repeats an uncertain append (${width})`, async ({
+    context,
+    page,
+    vite,
+    origin,
+  }) => {
+    test.setTimeout(90_000);
+
+    const html = await vite.transformIndexHtml(
+      '/',
+      '<!doctype html><html><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="root"></div><script type="module" src="/tests/fixtures/taskChecklistSave.tsx"></script></body></html>',
+    );
+
+    await page.setViewportSize({ width, height: 900 });
+
+    await context.route('**/*', (route: Route) =>
+      new URL(route.request().url()).origin !== origin
+        ? route.abort()
+        : route.request().resourceType() === 'document'
+          ? route.fulfill({ body: html, contentType: 'text/html' })
+          : route.continue(),
+    );
+
+    const errors: string[] = [];
+
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+
+    const newStep = page.getByRole('textbox', { name: 'New step', exact: true });
+    const title = page.getByRole('textbox', { name: 'Title', exact: true });
+    const sections = page.getByRole('navigation', { name: 'Task sections' });
+    await sections.getByRole('link', { name: 'Activity', exact: true }).press('Enter');
+    await expect(page.getByRole('region', { name: 'Activity' })).toBeFocused();
+    await expect(title).not.toBeInViewport();
+    await expect(sections).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
+
+    await sections.getByRole('link', { name: 'Details', exact: true }).press('Enter');
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await title.fill('  ');
+    await page.locator('.task-editor-save-action').click();
+    await expect(title).toBeFocused();
+    await expect(title).toHaveAccessibleDescription('Enter a task title.');
+    await title.fill('Checkpoint task');
+    await expect(title).not.toHaveAttribute('aria-invalid', 'true');
+
+    const add = page.locator('.task-editor-steps').getByRole('button', { name: 'Add', exact: true });
+
+    await expect(newStep).toHaveAccessibleDescription(/New steps are saved with the task/);
+    await newStep.fill('   ');
+    await expect(add).toBeDisabled();
+    await newStep.press('Enter');
+    await expect(page.locator('.task-editor-step-row')).toHaveCount(0);
+
+    await newStep.fill('  First complete  ');
+    await newStep.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await newStep.dispatchEvent('keydown', { key: 'Enter', repeat: true });
+    await newStep.press('Shift+Enter');
+    await expect(newStep).toHaveValue('  First complete  ');
+    await newStep.press('Enter');
+    await expect(newStep).toBeFocused();
+    await expect(newStep).toHaveValue('');
+    await expect(add).toBeDisabled();
+
+    await newStep.fill('Second pending');
+    await add.click();
+    await expect(newStep).toBeFocused();
+    await expect(page.locator('.task-editor-step-row')).toHaveCount(2);
+    assert.deepEqual(await page.evaluate(() => window.checklistSave.tasks), []);
+
+    await page.getByRole('checkbox', { name: 'Complete step: First complete' }).check();
+
+    assert.equal(
+      await page.getByRole('checkbox', { name: 'Complete step: Second pending' }).isChecked(),
+      false,
+    );
+
+    await page.locator('.task-editor-save-action').click();
+    await page.waitForFunction(() => window.checklistSave.failures === 1);
+
+    assert.deepEqual(await page.evaluate(() => window.checklistSave.tasks), [0]);
+    assert.equal(await page.evaluate(() => window.checklistSave.saved[0].isComplete), true);
+
+    assert.equal(
+      await page
+        .locator('input')
+        .evaluateAll(
+          (inputs) =>
+            inputs.filter((input) => (input as HTMLInputElement).value === 'Second pending').length,
+        ),
+      1,
+    );
+
+    await page.evaluate(() => {
+      window.checklistSave.failSecond = false;
+    });
+    await page.locator('.task-editor-save-action').click();
+    await page.waitForFunction(() => window.checklistSave.saved.length === 2);
+
+    assert.deepEqual(await page.evaluate(() => window.checklistSave.tasks), [0, 7]);
+
+    assert.deepEqual(await page.evaluate(() => window.checklistSave.appends), [
+      'First complete',
+      'Second pending',
+      'Second pending',
+    ]);
+
+    await newStep.fill('After retry');
+    await newStep.press('Enter');
+    await expect(page.getByRole('checkbox', { name: 'Complete step: After retry' })).toHaveCount(1);
+    await page.locator('.task-editor-save-action').click();
+    await expect.poll(() => page.evaluate(() => window.checklistSave.saved.map(step => step.title)))
+      .toEqual(['First complete', 'Second pending', 'After retry']);
+
+    await page.reload();
+    await page.evaluate(() => {
+      window.checklistSave.unknown = true;
+    });
+    await newStep.fill('Unknown add');
+    await newStep.press('Enter');
+    await page.locator('.task-editor-save-action').click();
+    await page.waitForFunction(() => window.checklistSave.failures === 1);
+    await page.getByText(/A step may already have been added/).waitFor();
+    await page.locator('.task-editor-save-action').click();
+    await page.getByText(/previous add has an unknown outcome/).waitFor();
+
+    assert.equal(await page.evaluate(() => window.checklistSave.appends.length), 1);
+    assert.equal(await page.evaluate(() => window.checklistSave.tasks.length), 1);
+    assert.deepEqual(errors, []);
+  });
+}

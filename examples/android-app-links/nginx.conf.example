@@ -1,0 +1,17 @@
+# Optional server block fragment for a dedicated operator-owned HTTPS web origin.
+# Keep both locations separate from SPA fallbacks and from custom 404 handlers.
+location = /.well-known/assetlinks.json {
+    alias /etc/boards/android/assetlinks.json;
+    default_type application/json;
+    add_header X-Content-Type-Options nosniff always;
+}
+
+# A verified Android App Link must be handled by Android. If the browser
+# reaches this server, do not send the redirect code to any app, log or SPA.
+location ^~ /mobile/callback {
+    access_log off;
+    error_log /dev/null crit;
+    add_header Cache-Control "no-store" always;
+    add_header Referrer-Policy "no-referrer" always;
+    return 404;
+}

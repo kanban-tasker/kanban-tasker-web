@@ -1,0 +1,1114 @@
+.account-card {
+  background: var(--kt-surface) !important;
+  border: 1px solid var(--kt-border);
+  border-radius: 14px !important;
+  box-shadow: var(--kt-shadow) !important;
+  padding: 24px;
+  align-items: flex-start;
+  box-sizing: border-box;
+  display: flex;
+  gap: 16px;
+  max-width: none;
+  min-width: 0;
+  width: 100%;
+}
+
+.page-frame.account-page-frame {
+  align-items: center;
+  container-name: account-page;
+  container-type: inline-size;
+  padding-inline: var(--kt-page-gutter);
+  --account-nav-offset: 64px;
+}
+
+.account-page-heading,
+.account-section-nav,
+.account-settings-shell {
+  margin-inline: auto;
+  max-width: 1200px;
+  width: min(100%, 1200px);
+}
+
+.account-page-heading {
+  display: grid;
+  gap: 0;
+}
+
+.account-section-nav {
+  align-items: center;
+  background: var(--kt-app-bg);
+  border-bottom: 1px solid var(--kt-border);
+  display: flex;
+  position: sticky;
+  top: calc(-1 * var(--account-page-top-padding, 32px));
+  z-index: 5;
+  flex-shrink: 0;
+}
+
+.account-section-links {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.account-section-nav button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--kt-text);
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 36px;
+  height: 40px;
+  justify-content: center;
+}
+
+.account-section-nav button[aria-disabled="true"] {
+  color: var(--kt-muted);
+  cursor: default;
+  opacity: 0.45;
+}
+
+.account-section-nav:not(:has(button[aria-disabled="false"])) button {
+  display: none;
+}
+
+.account-section-nav a {
+  align-items: center;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  color: var(--kt-muted);
+  display: flex;
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 8px;
+  line-height: 1.35;
+  max-width: 100%;
+  min-height: 46px;
+  overflow-wrap: anywhere;
+  padding: 12px 14px 9px;
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.account-section-nav svg {
+  flex: none;
+}
+
+.account-section-nav button[aria-disabled="false"]:hover,
+.account-section-nav a[aria-current="location"],
+.account-section-nav a:hover,
+.account-section-nav a:focus-visible {
+  background: var(--kt-soft-chip);
+  color: var(--kt-accent);
+}
+
+.account-section-nav a[aria-current="location"] {
+  border-bottom-color: currentColor;
+}
+
+.account-jump-target {
+  scroll-margin-block-start: calc(var(--account-nav-offset) + 20px);
+}
+
+.account-jump-target:focus-visible {
+  outline: 2px solid var(--kt-focus);
+  outline-offset: 4px;
+}
+
+.account-section-nav :focus-visible {
+  outline: 2px solid var(--kt-focus);
+  outline-offset: -3px;
+}
+
+.account-settings-shell {
+  display: grid;
+  gap: 18px;
+}
+
+.account-top-grid,
+.account-preferences-grid {
+  align-items: start;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.account-card > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.account-card > div > span {
+  color: var(--kt-muted);
+}
+
+.account-card > svg {
+  background: var(--kt-soft-chip);
+  border-radius: 10px;
+  box-sizing: content-box;
+  color: var(--kt-accent);
+  flex: 0 0 auto;
+  margin-top: 2px;
+  padding: 9px;
+}
+
+.account-profile-card {
+  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.account-profile-content {
+  align-self: stretch;
+  display: grid !important;
+  gap: 4px !important;
+  grid-template-rows: auto auto;
+}
+
+.account-profile-details {
+  align-self: start;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.account-profile-details > span {
+  color: var(--kt-muted);
+}
+
+.account-profile-signout {
+  flex: 0 0 auto;
+  justify-self: end;
+  margin-left: 0 !important;
+}
+
+.account-primary-identity,
+.billing-contact-email {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.account-section-wide,
+.account-danger-card {
+  grid-column: 1 / -1;
+}
+
+.account-card-header {
+  min-width: 0;
+}
+
+.account-card-header p,
+.billing-card-header p {
+  color: var(--kt-muted);
+  font-size: 0.9rem;
+  margin-top: 3px;
+}
+
+.account-display-settings {
+  border-top: 1px solid var(--kt-border);
+  display: grid;
+  gap: 20px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  padding-top: 14px;
+}
+
+.account-page-views {
+  display: grid;
+  gap: 18px 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  padding-top: 20px;
+}
+
+.account-page-views .MuiFormControl-root {
+  min-width: 0;
+}
+
+.account-connected-apps {
+  align-items: center;
+}
+
+.account-connected-apps > .billing-card-content {
+  gap: 4px;
+  width: auto;
+}
+
+.account-preference-toggle.MuiFormControlLabel-root {
+  align-items: center;
+  border-top: 1px solid var(--kt-border);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+  min-width: 0;
+  padding-top: 12px;
+  width: 100%;
+}
+
+.account-preference-toggle .MuiFormControlLabel-label {
+  line-height: 1.4;
+  min-width: 0;
+}
+
+.account-updates-card {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.account-updates-actions {
+  align-items: center;
+  flex: 0 0 auto;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.account-updates-actions .MuiButton-root {
+  flex: 0 0 auto;
+  min-width: 160px;
+  width: auto;
+}
+
+.account-danger-card {
+  border-color: color-mix(in srgb, #ef4444 28%, var(--kt-border));
+}
+
+.billing-plan-row.notification-browser-row {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  align-items: stretch;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.notification-status-list {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+}
+
+.notification-status-item {
+  background: var(--kt-surface-soft);
+  border: 1px solid var(--kt-border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+}
+
+.notification-status-item p {
+  flex: 1;
+}
+
+.notification-status-item .MuiButton-root {
+  align-self: stretch;
+  margin-top: 12px;
+  min-height: 40px;
+  white-space: normal;
+  width: 100%;
+}
+
+.billing-card {
+  align-items: flex-start;
+  max-width: none;
+  min-width: 0;
+  width: 100%;
+}
+
+.billing-card,
+.billing-card * {
+  box-sizing: border-box;
+}
+
+.billing-card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  width: 100%;
+}
+
+.billing-card .MuiButton-root {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.identity-row {
+  align-items: center;
+  background: var(--kt-surface-soft);
+  border: 1px solid var(--kt-border);
+  border-radius: 10px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.identity-heading {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.identity-link-actions .identity-provider-mark {
+  align-items: center;
+  display: inline-flex;
+  height: 16px;
+  width: 16px;
+}
+
+.identity-row > svg {
+  color: var(--kt-muted);
+}
+
+.identity-provider,
+.identity-email {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.identity-row > .MuiButton-root {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.current-session-badge.MuiChip-root {
+  background: color-mix(in srgb, var(--kt-success) 7%, transparent);
+  color: var(--kt-success);
+  font-size: 0.78rem;
+  font-weight: 650;
+  height: auto;
+  padding-block: 2px;
+}
+
+.current-session-badge .MuiChip-label {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.identity-unlink-action {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.identity-unlink-action > .MuiButton-root {
+  width: 100%;
+}
+
+.identity-link-actions {
+  gap: 8px;
+}
+
+.identity-link-actions > .MuiButton-root {
+  min-width: 0;
+}
+
+.billing-card-header,
+.billing-plan-row,
+.billing-actions,
+.billing-section-heading {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.billing-card-header {
+  align-items: center;
+}
+
+.billing-status-pill {
+  border-radius: 999px;
+  border: 1px solid var(--kt-border);
+  color: var(--kt-text);
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 6px 12px;
+}
+
+.billing-status-pill.success {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.32);
+  color: #166534;
+}
+
+.billing-status-pill.warning {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.34);
+  color: #92400e;
+}
+
+.billing-contact-panel {
+  align-items: center;
+  background: color-mix(in srgb, var(--kt-panel) 86%, var(--kt-bg));
+  border: 1px solid var(--kt-border);
+  border-radius: 8px;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 14px 16px;
+}
+
+.billing-contact-panel > *,
+.billing-plan-row > *,
+.billing-card-header > *,
+.billing-actions-panel > *,
+.billing-credit-packs > *,
+.billing-section > *,
+.billing-section-heading > *,
+.billing-metric > *,
+.billing-plan-option > * {
+  min-width: 0;
+}
+
+.billing-contact-panel strong {
+  display: block;
+  margin-top: 3px;
+}
+
+.billing-contact-panel p {
+  color: var(--kt-muted);
+  margin: 2px 0 0;
+}
+
+.billing-contact-panel .billing-contact-note {
+  color: #fbbf24;
+  max-width: 620px;
+}
+
+.billing-email-option {
+  justify-content: flex-start !important;
+  text-transform: none !important;
+}
+
+.billing-summary-surface,
+.billing-credit-panel,
+.billing-storage-panel,
+.billing-actions-panel,
+.billing-credit-packs {
+  align-items: baseline;
+  display: flex;
+  font-size: 0.95rem;
+  gap: 8px;
+  line-height: 1.35;
+}
+
+.billing-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.account-card .billing-support-note {
+  color: var(--kt-muted);
+  margin: 0;
+}
+
+.billing-section + .billing-section {
+  border-top: 1px solid var(--kt-border);
+  margin-top: 4px;
+  padding-top: 24px;
+}
+
+.billing-section-heading.compact {
+  margin-top: 0;
+}
+
+.billing-local-panel {
+  background: color-mix(in srgb, var(--kt-panel) 86%, var(--kt-bg));
+  border: 1px solid var(--kt-border);
+  border-radius: 8px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.billing-plan-options {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.billing-plan-option {
+  align-content: start;
+  background: var(--kt-surface-soft);
+  border: 1px solid var(--kt-border);
+  border-radius: 12px;
+  display: grid;
+  gap: 12px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 100%;
+  padding: 16px;
+}
+
+.billing-plan-option.current {
+  border-color: color-mix(in srgb, var(--kt-success) 55%, var(--kt-border));
+  box-shadow: inset 0 3px var(--kt-success);
+}
+
+.billing-plan-option strong {
+  display: block;
+  font-size: 1.05rem;
+  margin-top: 3px;
+}
+
+.billing-plan-option p {
+  color: var(--kt-muted);
+  margin: 2px 0 0;
+}
+
+.billing-plan-option ul {
+  align-content: start;
+  color: var(--kt-text);
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.billing-plan-option li > svg {
+  color: var(--kt-success);
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.billing-plan-option li > .billing-benefit-unavailable {
+  color: var(--kt-muted);
+}
+
+.billing-plan-option li {
+  align-items: flex-start;
+  display: flex;
+  gap: 8px;
+  line-height: 1.35;
+}
+
+.billing-plan-note {
+  color: var(--kt-muted);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.billing-plan-action {
+  align-self: end;
+  display: grid;
+  gap: 8px;
+}
+
+.billing-plan-action .MuiButton-root {
+  min-height: 44px;
+  width: 100%;
+}
+
+.billing-local-panel {
+  display: grid;
+  gap: 6px;
+}
+
+.billing-local-panel span,
+.billing-eyebrow,
+.billing-metric span,
+.billing-credit-primary span,
+.billing-credit-breakdown dt {
+  color: var(--kt-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.billing-local-panel p,
+.billing-plan-row p,
+.billing-credit-primary p,
+.billing-section-heading p {
+  color: var(--kt-muted);
+  margin: 0;
+}
+
+.billing-section-heading {
+  display: grid;
+  gap: 3px;
+  justify-content: stretch;
+}
+
+.billing-section-heading > :first-child {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.billing-plan-row {
+  border-bottom: 1px solid var(--kt-border);
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+}
+
+.billing-overview-surface .billing-plan-row {
+  align-items: center;
+  border-bottom: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.billing-current-access {
+  background: var(--kt-surface-soft);
+  border: 1px solid var(--kt-border);
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.billing-current-access .billing-plan-row > div:first-child strong {
+  font-size: 1.4rem;
+  line-height: 1.3;
+}
+
+.billing-overview-action {
+  justify-self: end;
+  white-space: nowrap !important;
+}
+
+.billing-plan-row > div {
+  min-width: 0;
+}
+
+.billing-plan-row strong {
+  display: block;
+  font-size: 1.05rem;
+  margin-top: 4px;
+}
+
+.billing-metric-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.billing-metric {
+  background: color-mix(in srgb, var(--kt-bg) 65%, transparent);
+  border: 1px solid var(--kt-border);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  min-height: 84px;
+  min-width: 0;
+  padding: 12px;
+}
+
+.billing-metric strong {
+  font-size: 1rem;
+}
+
+.billing-summary-surface {
+  align-items: stretch;
+  display: grid;
+  gap: 14px;
+}
+
+.billing-credit-panel {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+.billing-usage-grid {
+  align-items: start;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.billing-credit-primary {
+  background: var(--kt-soft-chip);
+  border: 1px solid var(--kt-border);
+  border-radius: 8px;
+  align-content: start;
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+}
+
+.billing-credit-primary strong {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  line-height: 1;
+}
+
+.billing-storage-panel {
+  align-items: stretch;
+  background: color-mix(in srgb, var(--kt-bg) 60%, transparent);
+  border: 1px solid var(--kt-border);
+  border-radius: 8px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px;
+}
+
+.billing-storage-panel strong {
+  display: block;
+  font-size: 1rem;
+  margin-top: 4px;
+}
+
+.billing-storage-panel p {
+  color: var(--kt-muted);
+  margin: 4px 0 0;
+}
+
+.billing-storage-meter {
+  align-self: center;
+  background: color-mix(in srgb, var(--kt-bg) 70%, transparent);
+  border: 1px solid var(--kt-border);
+  border-radius: 999px;
+  height: 12px;
+  overflow: hidden;
+}
+
+.billing-storage-meter span {
+  background: linear-gradient(90deg, var(--kt-accent), var(--kt-focus));
+  display: block;
+  height: 100%;
+  transition: width 180ms ease;
+}
+
+.billing-credit-breakdown {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.billing-credit-breakdown div {
+  background: color-mix(in srgb, var(--kt-bg) 60%, transparent);
+  border: 1px solid var(--kt-border);
+  border-radius: 8px;
+  min-width: 0;
+  padding: 10px;
+}
+
+.billing-credit-breakdown dd {
+  margin: 4px 0 0;
+}
+
+.billing-actions-panel,
+.billing-credit-packs {
+  display: grid;
+  gap: 12px;
+}
+
+.billing-actions-panel {
+  border-top: 1px solid var(--kt-border);
+  padding-top: 16px;
+}
+
+.billing-credit-packs {
+  border-top: 1px solid color-mix(in srgb, var(--kt-border) 70%, transparent);
+  padding-top: 14px;
+}
+
+.billing-credit-pack-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.billing-credit-pack-grid > button {
+  min-height: 44px;
+}
+
+@container account-page (max-width: 960px) {
+  .billing-metric-grid,
+  .billing-plan-options,
+  .billing-credit-breakdown {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container account-page (max-width: 800px) {
+  .billing-usage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .billing-overview-surface .billing-plan-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .billing-overview-action {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+  }
+}
+
+@container account-page (max-width: 640px) {
+  .account-section-nav a {
+    padding-inline: 10px;
+  }
+
+  .account-settings-shell,
+  .account-top-grid,
+  .account-preferences-grid {
+    gap: 12px;
+  }
+
+  .account-card {
+    align-items: stretch;
+    gap: 12px;
+    max-width: 100%;
+    padding: 18px !important;
+  }
+
+  .account-profile-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .account-profile-signout {
+    grid-column: 1 / -1;
+    margin-left: 0 !important;
+    width: 100%;
+  }
+
+  .account-connected-apps,
+  .account-updates-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .account-updates-actions {
+    align-items: stretch;
+    flex-direction: column !important;
+    width: 100%;
+  }
+
+  .account-updates-actions .MuiButton-root {
+    width: 100%;
+  }
+
+  .billing-card-header,
+  .billing-plan-row,
+  .billing-section-heading,
+  .billing-contact-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .billing-overview-surface .billing-plan-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notification-browser-row,
+  .notification-status-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .billing-contact-panel .MuiButton-root,
+  .billing-email-option {
+    width: 100%;
+  }
+
+  .identity-row {
+    align-items: flex-start;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .identity-unlink-action,
+  .identity-row > .MuiButton-root,
+  .identity-row > .MuiStack-root:last-child {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .identity-link-actions {
+    align-items: stretch;
+    flex-direction: column !important;
+    gap: 8px;
+  }
+
+  .identity-link-actions > .MuiButton-root {
+    justify-content: center;
+    margin-left: 0 !important;
+    width: 100%;
+  }
+
+  .billing-metric-grid,
+  .billing-plan-options,
+  .billing-credit-panel,
+  .billing-credit-breakdown,
+  .billing-credit-pack-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container account-page (max-width: 480px) {
+  .account-card {
+    padding: 14px !important;
+  }
+
+  .account-card > svg {
+    display: none;
+  }
+
+  .account-card > div {
+    width: 100%;
+  }
+
+  .account-profile-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .identity-row > .MuiButton-root .MuiButton-startIcon {
+    display: none;
+  }
+
+  .identity-unlink-action .MuiButton-startIcon {
+    display: none;
+  }
+
+  .billing-contact-panel,
+  .billing-local-panel,
+  .billing-plan-option,
+  .billing-metric,
+  .billing-credit-primary,
+  .billing-storage-panel {
+    padding: 12px;
+  }
+}
+
+:root[data-theme='dark'] .account-card {
+  background: var(--kt-surface) !important;
+  border-color: var(--kt-border);
+  box-shadow: var(--kt-shadow) !important;
+  color: var(--kt-text);
+}
+
+:root[data-theme='dark'] .account-card > div > span {
+  color: var(--kt-muted);
+}
+
+:root[data-theme='dark'] .account-card .billing-status-pill.success {
+  color: #86efac;
+}
+
+:root[data-theme='dark'] .account-card .billing-status-pill.warning {
+  color: #fbbf24;
+}
+
+/* Sign-in methods: provider marks and a visible (not tooltip-only) unlink hint. */
+.identity-row > .identity-provider-mark {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  width: 18px;
+}
+
+.identity-row > span.identity-provider-mark img {
+  display: block;
+}
+
+.account-card .billing-card-content p.identity-unlink-hint {
+  color: var(--kt-muted);
+  font-size: 0.82rem;
+  margin-top: -4px;
+}
+
+/* Usage: the folded credit breakdown must stay hidden despite its grid display. */
+.billing-credit-breakdown[hidden] {
+  display: none;
+}
+
+.billing-credit-primary .billing-credit-plan-note {
+  color: var(--kt-muted);
+  font-size: 0.85rem;
+  margin: 2px 0 0;
+}
+
+.billing-credit-details-toggle.MuiButton-root {
+  align-self: flex-start;
+  justify-self: start;
+  padding-inline: 6px;
+  text-transform: none;
+}
+
+.billing-credit-details-toggle svg {
+  transition: transform 160ms ease;
+}
+
+.billing-credit-details-toggle svg.is-open {
+  transform: rotate(180deg);
+}
+
+/* Danger zone: clearly separated from ordinary settings, same content and action. */
+.account-card.account-danger-card {
+  background: color-mix(in srgb, #ef4444 5%, var(--kt-surface)) !important;
+  border-color: color-mix(in srgb, #ef4444 40%, var(--kt-border));
+}
+
+.account-card.account-danger-card > svg {
+  background: color-mix(in srgb, #ef4444 14%, var(--kt-surface));
+  color: #dc2626;
+}
+
+.account-card .account-danger-eyebrow {
+  align-items: center;
+  color: #dc2626;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 700;
+  gap: 5px;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+
+:root[data-theme='dark'] .account-card.account-danger-card {
+  background: color-mix(in srgb, #ef4444 6%, var(--kt-surface)) !important;
+  border-color: color-mix(in srgb, #ef4444 38%, var(--kt-border));
+}
+
+:root[data-theme='dark'] .account-card.account-danger-card > svg,
+:root[data-theme='dark'] .account-card .account-danger-eyebrow {
+  color: #f87171;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-section-nav a,
+  .billing-credit-details-toggle svg {
+    transition: none;
+  }
+}

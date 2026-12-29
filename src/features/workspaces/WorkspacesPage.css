@@ -1,0 +1,187 @@
+/* Page-scoped refinements; shared workspace classes in styles.css stay unchanged for the switcher popover. */
+
+/* auto-fill keeps each card at a card size; auto-fit stretched a single workspace across the whole row. */
+.workspaces-page .workspaces-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+}
+
+/* Toolbar: the Active/Archived filter leads, with search to its right. */
+.workspaces-page .workspaces-page-toolbar {
+  align-items: flex-end;
+  position: relative;
+}
+
+.workspaces-page .workspaces-progress {
+  position: absolute;
+  inset: auto 0 -11px;
+  height: 2px;
+}
+
+.workspaces-page .workspaces-empty > svg {
+  background: var(--kt-soft-chip);
+  border-radius: 12px;
+  box-sizing: content-box;
+  color: var(--kt-accent);
+  margin-bottom: 4px;
+  padding: 12px;
+}
+
+.workspace-action-menu .MuiMenuItem-root {
+  gap: 10px;
+}
+
+.workspaces-page .workspaces-page-toolbar .MuiTabs-root {
+  border-bottom: 1px solid var(--kt-border);
+  min-height: 40px;
+}
+
+.workspaces-page .workspaces-page-toolbar .MuiTab-root {
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 14px;
+}
+
+.workspaces-page .workspaces-page-toolbar .MuiTextField-root {
+  max-width: 360px;
+  min-width: 220px;
+}
+
+.workspaces-page .workspaces-page-toolbar input {
+  text-overflow: ellipsis;
+}
+
+/* Card */
+.workspaces-page .workspace-management-card {
+  gap: 12px;
+  padding: 18px 18px 16px;
+  transition: border-color 160ms ease;
+}
+
+.workspaces-page .workspace-management-card.current {
+  border-color: color-mix(in srgb, var(--kt-accent) 55%, var(--kt-border));
+  box-shadow: var(--kt-shadow);
+}
+
+.workspaces-page .workspace-management-card-heading {
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.workspaces-page .workspace-menu-avatar,
+.workspace-menu .workspace-menu-avatar {
+  background: var(--kt-soft-chip);
+  color: var(--kt-accent);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.workspaces-page .workspace-management-card.current .workspace-menu-avatar {
+  background: var(--kt-accent);
+  color: var(--kt-panel);
+}
+
+.workspaces-page .workspace-management-card-title {
+  flex-basis: 7rem;
+}
+
+.workspaces-page .workspace-management-actions:empty,
+.workspaces-page .workspace-card-badges:empty {
+  display: none;
+}
+
+.workspaces-page .workspace-management-actions {
+  border-top: 1px solid var(--kt-border);
+  padding-top: 12px;
+}
+
+.workspaces-page .workspace-management-actions .MuiIconButton-root {
+  margin-left: auto;
+}
+
+.workspaces-page .workspace-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.workspaces-page .workspace-card-stats span {
+  align-items: center;
+  background: var(--kt-surface-soft);
+  border-radius: 999px;
+  color: var(--kt-muted);
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  gap: 5px;
+  line-height: 1;
+  padding: 5px 9px;
+  overflow-wrap: anywhere;
+}
+
+.workspaces-page .workspace-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.workspaces-page .workspace-current-chip {
+  background: color-mix(in srgb, var(--kt-accent) 16%, var(--kt-surface));
+  color: var(--kt-accent);
+  font-weight: 650;
+}
+
+.workspaces-page .workspace-role-chip {
+  border-color: var(--kt-border);
+  color: var(--kt-muted);
+  font-weight: 600;
+}
+
+.workspaces-page .workspace-management-description {
+  color: var(--kt-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.workspaces-page .workspace-management-description.is-placeholder {
+  font-style: italic;
+}
+
+@media (max-width: 720px) {
+  .workspaces-page .workspaces-page-toolbar {
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .workspaces-page .workspaces-page-toolbar .MuiTab-root {
+    flex: 1;
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .workspaces-page .workspaces-page-toolbar .MuiTextField-root {
+    max-width: none;
+    min-width: 0;
+  }
+}
+
+/* Share the row on phones so the overflow menu stays beside its buttons instead of wrapping alone. */
+@media (max-width: 480px) {
+  .workspaces-page .workspace-management-card {
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .workspaces-page .workspace-management-actions > .MuiButton-root {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspaces-page .workspace-management-card {
+    transition: none;
+  }
+}

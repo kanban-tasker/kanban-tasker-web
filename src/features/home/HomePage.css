@@ -1,0 +1,377 @@
+.home-page {
+  --today-warm: #936000;
+  --today-max-width: 1760px;
+  /* Breakpoints follow the content area, so an expanded or collapsed sidebar reflows correctly. */
+  container: today-page / inline-size;
+}
+
+:root[data-theme='dark'] .home-page {
+  --today-warm: #f2c46d;
+}
+
+/*
+ * Today is a work surface like Boards and Lists: fill the available width and stay aligned with the
+ * sidebar. The cap only applies on very wide monitors, where rows would otherwise get too long to scan.
+ */
+.home-page > * {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  max-width: var(--today-max-width);
+  width: 100%;
+}
+
+.home-page .today-heading {
+  display: grid;
+  gap: 2px;
+}
+
+.today-title-row {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.page-frame.home-page .today-heading p.today-date {
+  color: var(--kt-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.page-frame.home-page .today-heading p.today-overview {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.95rem;
+  gap: 4px 16px;
+  margin-top: 4px;
+}
+
+.today-scope,
+.today-overview a {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.875rem;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.today-scope svg {
+  flex: none;
+}
+
+.today-overview a {
+  color: var(--kt-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.today-overview a:hover {
+  text-decoration: underline;
+}
+
+.today-overview a:focus-visible {
+  outline: 2px solid var(--kt-focus);
+  outline-offset: 3px;
+}
+
+/* Summary: one compact strip rather than four oversized tiles. */
+.home-page .today-summary {
+  background: var(--kt-surface);
+  border: 1px solid var(--kt-border);
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.home-page .today-summary-card {
+  align-items: center;
+  background: transparent;
+  border-radius: 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding: 12px 16px;
+  text-decoration: none;
+  color: var(--kt-muted);
+  transition: background-color 140ms ease;
+}
+
+.home-page .today-summary-card:is(:hover, :focus-visible) {
+  background: var(--kt-soft-chip);
+  color: var(--kt-accent);
+}
+
+.home-page .today-summary-card:focus-visible {
+  outline: 2px solid var(--kt-accent);
+  outline-offset: -2px;
+}
+
+.home-page .today-section {
+  scroll-margin-block: 12px;
+}
+
+.home-page .today-section:focus-visible {
+  outline: 2px solid var(--kt-accent);
+  outline-offset: 2px;
+}
+
+.home-page .today-summary-card + .today-summary-card {
+  border-left: 1px solid var(--kt-border);
+}
+
+.home-page .today-summary-icon {
+  align-items: center;
+  background: var(--kt-soft-chip);
+  border-radius: 8px;
+  color: var(--kt-accent);
+  display: flex;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+.home-page .today-summary-label {
+  color: var(--kt-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.home-page .today-summary-card strong {
+  color: var(--kt-text);
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.home-page .today-summary-card.danger:not(.is-zero) strong {
+  color: var(--kt-overdue);
+}
+
+.home-page .today-summary-card.warm:not(.is-zero) strong {
+  color: var(--today-warm);
+}
+
+.home-page .today-summary-card.danger .today-summary-icon {
+  background: color-mix(in srgb, var(--kt-overdue) 14%, var(--kt-surface));
+  color: var(--kt-overdue);
+}
+
+.home-page .today-summary-card.warm .today-summary-icon {
+  background: color-mix(in srgb, var(--today-warm) 14%, var(--kt-surface));
+  color: var(--today-warm);
+}
+
+.home-page .today-summary-card.is-zero strong {
+  color: var(--kt-muted);
+}
+
+.home-page .today-summary-card.is-zero .today-summary-icon {
+  background: var(--kt-surface-soft);
+  color: var(--kt-muted);
+}
+
+/* Layout: actionable work (overdue, due today) leads; supporting context sits in a narrower rail. */
+.home-page .today-layout {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+}
+
+.home-page .today-primary,
+.home-page .today-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.home-page .today-section {
+  background: var(--kt-surface);
+  border: 1px solid var(--kt-border);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 20px 20px;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.home-page .today-section-heading {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.home-page .today-section-heading h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-page .today-section-icon {
+  color: var(--kt-muted);
+  display: flex;
+  flex-shrink: 0;
+}
+
+.home-page .today-section.danger .today-section-icon {
+  color: var(--kt-overdue);
+}
+
+.home-page .today-section.warm .today-section-icon {
+  color: var(--today-warm);
+}
+
+.home-page .today-section-count {
+  background: var(--kt-surface-soft);
+  border-radius: 999px;
+  color: var(--kt-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  min-width: 26px;
+  padding: 3px 9px;
+  text-align: center;
+}
+
+.home-page .today-section.danger:not(.is-empty) .today-section-count {
+  background: color-mix(in srgb, var(--kt-overdue) 16%, var(--kt-surface));
+  color: var(--kt-overdue);
+}
+
+.home-page .today-section.warm:not(.is-empty) .today-section-count {
+  background: color-mix(in srgb, var(--today-warm) 16%, var(--kt-surface));
+  color: var(--today-warm);
+}
+
+/* Empty sections collapse to a quiet single line so real work stands out. */
+.home-page .today-section.is-empty {
+  background: color-mix(in srgb, var(--kt-surface) 55%, var(--kt-app-bg));
+  border-style: dashed;
+  gap: 2px;
+  padding: 14px 20px;
+}
+
+.home-page .today-section.is-empty .today-section-icon {
+  color: var(--kt-muted);
+}
+
+.home-page .today-section.is-empty .today-section-heading h2 {
+  font-size: 0.95rem;
+}
+
+.home-page .today-section.is-empty .today-section-count {
+  display: none;
+}
+
+.home-page .today-section .soft-empty {
+  background: transparent !important;
+  border: 0;
+  border-radius: 0;
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 0 0 0 28px;
+  text-align: left;
+}
+
+.home-page .today-section .soft-empty .MuiTypography-root {
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+/* Rows: tighter spacing, and neutral (no-priority) markers recede instead of reading as a bright bar. */
+.home-page .today-section .task-row,
+.home-page .today-section .list-due-row {
+  border-radius: 10px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.home-page .task-row-priority[style*='193, 199, 208'] {
+  opacity: 0.35;
+}
+
+.home-page .today-section .task-row-main strong {
+  font-weight: 650;
+}
+
+@container today-page (max-width: 880px) {
+  .home-page .today-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-page .today-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-page .today-summary-card:nth-child(3) {
+    border-left: 0;
+  }
+
+  .home-page .today-summary-card:nth-child(n + 3) {
+    border-top: 1px solid var(--kt-border);
+  }
+}
+
+@container today-page (max-width: 520px) {
+  .home-page .today-actions > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .home-page .today-summary-card {
+    gap: 4px 6px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 8px 10px;
+  }
+
+  .home-page .today-summary-icon {
+    height: 26px;
+    width: 26px;
+  }
+
+  .home-page .today-summary-label {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    line-height: 1.3;
+    white-space: normal;
+  }
+
+  .home-page .today-summary-card strong {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .home-page .today-section,
+  .home-page .today-section.is-empty {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .home-page .today-task-scroll { padding-inline-end: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page .today-section,
+  .home-page .today-section .task-row,
+  .home-page .today-section .list-due-row {
+    transition: none;
+  }
+}
+.today-task-scroll {
+  max-height: min(60vh, 540px);
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding-inline-end: 8px;
+}

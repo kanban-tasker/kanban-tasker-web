@@ -1,0 +1,87 @@
+# Kanban Tasker web client
+
+This React and TypeScript client connects to your own Kanban Tasker API. Plan work in Today, Boards, lists and the scheduler. The server stores workspace data, authenticates members and decides which features each account can use. A basic installation needs no Billing service, payment account or Admin site.
+
+![Spring planting board with tasks in Backlog, Ready, In progress and Done](docs/images/boards.png)
+
+_A fictional community garden project on an independent server with Billing disabled._
+
+## First run
+
+| Goal | Start with |
+| --- | --- |
+| Check the UI without a server | [Run synthetic tests](#checks) with Node and Chromium. |
+| Sign in and save test records | [Start the disposable stack](#run-the-local-stack) with Docker Compose and the API checkout. |
+| Edit the React client with live reload | [Run Vite](#develop-against-the-api) alongside the loopback API and identity service. |
+| Connect to your own infrastructure | Choose [single sign-on or direct providers](docs/configuration.md) and [configure your web host](docs/hosting.md). |
+
+### Run the local stack
+
+Place the `kanban-tasker` API checkout and `kanban-tasker-web-react` side by side. Use PowerShell 7.4+ and Docker Compose v2 with Linux containers. For a different layout set `BOARDS_WEB_DIR` to this React checkout's absolute path in the shell running Compose. Keep loopback ports 51470–51472 free.
+
+Run these commands in a **fresh API checkout**. The first command generates private local settings and test identities. Run it once. Keep the generated files and data volumes together.
+
+```powershell
+./tools/New-LocalSandbox.ps1 -Compose
+docker compose up --build -d
+docker compose ps
+```
+
+Once [API readiness](http://127.0.0.1:51470/health/ready) returns 200, open [the web app](http://127.0.0.1:51472). Choose **Continue with single sign-on**. Use `owner` and the generated password from the API checkout's ignored `.community/compose/realm.json`. The local identity service runs on port 51471. Use `127.0.0.1` consistently. Switching to `localhost` changes the origin.
+
+Create a board, save a task and reload its page. Check `member` in a second browser profile. That user must have no access to the owner's private board. Confirm the API rejects `denied`. Use `docker compose down` in the API checkout to stop the demo. Resume with `docker compose up -d`. Keep this disposable stack on loopback.
+
+### Develop against the API
+
+Use Node 24 and Corepack with the pinned Yarn 4.12.0. If the stack above is running, first run `docker compose stop web` from the API checkout to release port 51472. In this **React checkout**, run the following.
+
+```sh
+corepack yarn install --immutable
+corepack yarn dev --host 127.0.0.1 --port 51472 --strictPort
+```
+
+Open [the same web origin](http://127.0.0.1:51472). The default development configuration targets the API on port 51470. After stopping Vite, `docker compose start web` in the API checkout restores the packaged client.
+
+## Settings
+
+For an independent installation select `oidc` for server-managed OpenID Connect or `direct` for individual sign-in buttons. Both work with the `SelfHosted` and `SelfHostedWithBilling` API profiles. Use an ignored `.env.local` for public Vite overrides. The [configuration guide](docs/configuration.md) covers browser inputs, runtime overrides, container arguments, tool settings and the corresponding API requirements.
+
+### Optional direct sign-in
+
+Enable only the Microsoft, Google or Apple registrations you own. Match the API's `Providers` mode and configure the exact redirects described in [direct sign-in](docs/configuration.md#direct-sign-in). Keep confidential settings on the API.
+
+## Static hosting
+
+`corepack yarn build` writes `dist/`. Serve it at the site root. A static build defaults to the page origin for API calls. See [hosting and troubleshooting](docs/hosting.md) for a standalone Docker build, reverse proxy ordering, access checks and upgrades.
+
+## Checks
+
+From a clean React checkout with Node 24 and Corepack, run the following. These tests use fictional data and need no external registration.
+
+```sh
+corepack yarn install --immutable
+corepack yarn typecheck
+corepack yarn lint
+corepack yarn vitest run
+corepack yarn build
+corepack yarn playwright install chromium
+corepack yarn test:browser
+```
+
+For a quick browser check use `corepack yarn playwright test tests/browser/account/independentCatalog.test.ts`. See [architecture and local testing](docs/development.md) for the source layout, scale tests and optional checks against a disposable installation.
+
+## Forks and branding
+
+You can fork the repository, build locally and contribute without renaming anything. If you distribute your own app or offer a separate service, please use a distinct name and logo. You can say “based on Kanban Tasker” without presenting your version as official.
+
+Use your own site title, favicon, web app manifest and support links. Configure your own domain and sign-in registrations. Keep provider logos with their sign-in controls and follow the [provider notices](THIRD_PARTY_NOTICES.md).
+
+The [MIT license](LICENSE.txt) covers the original code and neutral sample artwork. Keep the copyright and license notices. The official Kanban Tasker name and logo are separate from the sample artwork. This guidance does not add conditions to the MIT license.
+
+## Project guides
+
+[Architecture and tests](docs/development.md) · [Settings and sign-in](docs/configuration.md) · [Hosting and troubleshooting](docs/hosting.md) · [Android App Links](examples/android-app-links/README.md)
+
+[Compatibility and upgrades](COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md) · [Getting help](SUPPORT.md) · [Private reporting](SECURITY.md) · [Changes](CHANGELOG.md)
+
+[License](LICENSE.txt) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Third-party licenses](THIRD_PARTY_LICENSES.txt)

@@ -1,0 +1,221 @@
+/* Lists: page-scoped presentation refinements. Shared rules in styles.css are unchanged. */
+
+.lists-page .lists-selector,
+.lists-page .list-group-stack {
+  height: min(60vh, 600px);
+  max-height: 60vh;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
+/* Header matches the other pages: a plain heading with a regular subtitle, no bordered top bar. */
+.lists-page .lists-topbar.web-topbar,
+:root[data-theme='dark'] .lists-page .lists-topbar.web-topbar {
+  background: transparent !important;
+  border-bottom: 0;
+  min-height: 0;
+  padding: var(--kt-page-heading-top) var(--kt-page-gutter) 4px !important;
+}
+
+.lists-page .lists-heading {
+  display: grid;
+  gap: 4px;
+}
+
+.lists-page .lists-first-run {
+  gap: 10px;
+  grid-column: 1 / -1;
+  justify-content: safe center;
+  min-height: 0;
+}
+
+.lists-page .lists-first-run > svg {
+  background: var(--kt-soft-chip);
+  border-radius: 14px;
+  box-sizing: content-box;
+  color: var(--kt-accent);
+  flex-shrink: 0;
+  margin-bottom: 4px;
+  padding: 14px;
+}
+
+.lists-page .lists-first-run p {
+  color: var(--kt-muted);
+  max-width: 36ch;
+}
+
+.lists-page .lists-first-run .MuiButton-root {
+  margin-top: 6px;
+}
+
+.lists-page .lists-main-panel {
+  container-type: inline-size;
+}
+
+.lists-page .lists-main-panel > .lists-empty-state {
+  border: 0;
+  padding: 12px;
+}
+
+.lists-page .lists-selector .MuiListItemButton-root.Mui-focusVisible {
+  outline-offset: -2px;
+}
+
+.lists-page .selected-list-summary {
+  background: transparent !important;
+  border: 0;
+  border-radius: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+.lists-page .selected-list-summary .list-color-dot {
+  align-self: stretch;
+  height: auto;
+  min-height: 24px;
+  width: 5px;
+}
+
+.lists-page .selected-list-summary .MuiChip-root {
+  font-variant-numeric: tabular-nums;
+  height: 26px;
+}
+
+/* Summary counts: zeros recede so the meaningful number stands out. */
+.lists-page .selected-list-summary .MuiChip-root.is-zero {
+  background: transparent;
+  border: 1px solid var(--kt-border);
+  color: var(--kt-muted);
+}
+
+/* Toolbar: name the grouping toggle. */
+.lists-page .list-group-by-label {
+  color: var(--kt-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Groups: a light heading with plain rows instead of a bordered card around bordered rows. */
+.lists-page .list-group {
+  background: transparent !important;
+  border: 0;
+  border-radius: 0;
+  gap: 8px;
+  padding: 0;
+}
+
+.lists-page .list-group-heading .MuiTypography-h2 {
+  color: var(--kt-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.lists-page .list-group-heading .MuiChip-root {
+  font-size: 0.72rem;
+  height: 22px;
+}
+
+/* Denser checklist rows. */
+.lists-page .list-item-row {
+  min-height: 52px;
+  padding: 6px 10px 6px 6px;
+}
+
+.lists-page .list-item-main {
+  overflow-wrap: anywhere;
+}
+
+.lists-page .list-item-main:focus-visible {
+  outline: 2px solid var(--kt-accent);
+  outline-offset: 2px;
+}
+
+.list-item-editor-header > .MuiBox-root {
+  min-width: 0;
+}
+
+@container (max-width: 560px) {
+  .lists-page .selected-list-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .lists-page .list-stats {
+    grid-column: 1 / -1;
+  }
+
+  .lists-page .list-item-toolbar-actions {
+    justify-content: flex-start;
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .lists-page .list-item-toolbar .MuiButton-root {
+    white-space: normal;
+  }
+
+  .lists-page .list-item-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .lists-page .list-item-row > .list-item-actions.MuiStack-root {
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+/* Row actions: shown on hover or keyboard focus for mouse users; always visible on touch.
+   Opacity (not display) keeps them in layout, clickable and focusable. */
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  .lists-page .list-item-actions {
+    opacity: 0;
+  }
+
+  .lists-page .list-item-row:hover .list-item-actions,
+  .lists-page .list-item-row:focus-within .list-item-actions {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lists-page .list-item-actions {
+    transition: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .lists-page .lists-layout:not(:has(.lists-first-run)) {
+    grid-template-rows: max-content minmax(260px, 1fr);
+  }
+
+  .lists-page .lists-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lists-page .lists-main-panel {
+    gap: 12px;
+  }
+
+  /* Collections stack above the selected list. Keep paging inside the selector. */
+  .lists-page .lists-selector {
+    height: auto;
+    max-height: min(30dvh, 240px);
+  }
+
+  .lists-page .lists-selector .MuiListItemButton-root {
+    gap: 8px;
+    margin-bottom: 2px;
+    padding-inline: 8px 12px;
+  }
+
+  .lists-page .lists-topbar.web-topbar,
+  :root[data-theme='dark'] .lists-page .lists-topbar.web-topbar {
+    padding: var(--kt-page-heading-top) var(--kt-page-gutter) 0 !important;
+  }
+}

@@ -1,0 +1,158 @@
+/*
+ * My Plate: heading, one filter toolbar, a results summary, then the scrolling list.
+ * A flex column replaces the global fixed-row grid so optional alerts cannot shift rows.
+ */
+.page-frame.overview-page {
+  container: overview-page / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.overview-page .overview-heading {
+  display: grid;
+  gap: 4px;
+}
+
+/* Toolbar: search grows, filters keep their natural width. */
+.overview-page .overview-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.overview-page .overview-toolbar .overview-search {
+  flex: 1 1 320px;
+  max-width: 560px;
+  min-width: 0;
+}
+
+.overview-page .overview-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.overview-page .overview-filters > button {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.page-frame.overview-page .overview-results-meta {
+  color: var(--kt-muted);
+  font-size: 0.85rem;
+  margin: -4px 0 0;
+}
+
+.overview-page .overview-results-meta strong {
+  color: var(--kt-text);
+  font-weight: 650;
+}
+
+/* Results: plain container (rows are already cards) that keeps the existing internal scrolling. */
+.page-frame.overview-page .overview-results {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 22px;
+  height: auto;
+  /* Wrapped filters and browser zoom must leave a usable results viewport.
+     The page can scroll the toolbar away while this remains the paging owner. */
+  min-height: min(240px, 60dvh);
+  padding: 0 12px 16px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.overview-page .overview-empty {
+  color: var(--kt-text);
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 16px;
+}
+
+.overview-page .overview-empty > svg {
+  color: var(--kt-muted);
+}
+
+.overview-page .overview-empty button {
+  min-height: 44px;
+}
+
+.overview-page .overview-priority-group {
+  display: grid;
+  flex-shrink: 0;
+  gap: 10px;
+}
+
+.overview-page .overview-priority-heading {
+  align-items: center;
+  color: var(--kt-text);
+  display: flex;
+  font-size: 0.8rem;
+  font-weight: 700;
+  gap: 8px;
+  letter-spacing: 0.06em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.overview-page .overview-priority-dot {
+  border-radius: 999px;
+  flex-shrink: 0;
+  height: 8px;
+  width: 8px;
+}
+
+.overview-page .overview-priority-count {
+  background: var(--kt-surface-soft);
+  border-radius: 999px;
+  color: var(--kt-muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  padding: 2px 8px;
+}
+
+/* Neutral (no-priority) row markers recede, matching Today. */
+.overview-page .task-row-priority[style*='193, 199, 208'] {
+  opacity: 0.35;
+}
+
+@container overview-page (max-width: 760px) {
+  .overview-page .overview-toolbar .overview-search {
+    flex-basis: 10rem;
+    max-width: none;
+  }
+
+  .overview-page .overview-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .overview-page .overview-filters .MuiFormControl-root {
+    min-width: 0 !important;
+  }
+}
+
+@container overview-page (max-width: 520px) {
+  .overview-page .overview-toolbar > .MuiFormControl-root:first-child {
+    min-width: 7.5rem;
+  }
+
+  .overview-page .overview-filters {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
+
+  .overview-page .overview-filters > button {
+    grid-column: 1 / -1;
+  }
+
+  .page-frame.overview-page .overview-results {
+    padding-right: 2px;
+  }
+}

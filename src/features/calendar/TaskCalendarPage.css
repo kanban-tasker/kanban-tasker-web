@@ -1,0 +1,155 @@
+/* Task Calendar: page-scoped presentation refinements. Shared calendar rules in styles.css are unchanged. */
+
+.calendar-page .calendar-task-scroll {
+  max-height: 64vh;
+  overflow-y: auto;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+
+.calendar-page .calendar-month-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.calendar-page .calendar-month-toolbar h2 {
+  flex: 1 0 auto;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.calendar-page .calendar-month-toolbar button {
+  min-height: 40px;
+  min-width: 40px;
+}
+
+.calendar-page .calendar-month-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+/* Today's date gets the standard filled marker; other-month days recede in both themes. */
+.calendar-page .calendar-cell > span:first-child {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+  height: 26px;
+  justify-content: center;
+  margin: -3px 0 0 -3px;
+  min-width: 26px;
+}
+
+.calendar-page .calendar-cell.is-today > span:first-child {
+  background: var(--kt-accent);
+  color: var(--kt-panel);
+  font-weight: 700;
+}
+
+:root .calendar-page .calendar-cell.muted:not(.selected, .is-today) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--kt-muted);
+}
+
+:root .calendar-page .calendar-cell:enabled:not(.selected):hover {
+  border-color: var(--kt-accent);
+}
+
+.calendar-page .calendar-cell:disabled {
+  cursor: default;
+}
+
+.calendar-page .calendar-cell:disabled > span {
+  text-decoration: line-through;
+}
+
+.calendar-page .calendar-cell:focus-visible {
+  outline-color: var(--kt-accent);
+}
+
+/* Days with any overdue task tint their count so they stand out without opening the day. */
+.calendar-page .calendar-cell .MuiChip-root.calendar-count-overdue {
+  background: color-mix(in srgb, var(--kt-overdue) 18%, var(--kt-surface));
+  color: var(--kt-overdue);
+  font-weight: 700;
+}
+
+/* Selected day heading: the date leads, with its task count beneath. */
+.calendar-page .calendar-selected-heading {
+  display: grid;
+  gap: 2px;
+}
+
+.calendar-page .calendar-selected-eyebrow {
+  color: var(--kt-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Wide layouts: keep the Today panel in the side column under the selected day instead of below the grid. */
+@media (min-width: 901px) {
+  .calendar-page .calendar-layout:not(.selected-today) {
+    grid-template-areas:
+      "calendar-main selected-day"
+      "calendar-main today-panel";
+    grid-template-rows: auto 1fr;
+  }
+}
+
+/* Narrow cells: tighter count padding so one- and two-digit counts are never truncated. */
+@media (max-width: 520px) {
+  .calendar-page .calendar-month-toolbar h2 {
+    font-size: 1rem;
+  }
+
+  .calendar-page .calendar-shell {
+    padding: 12px 8px;
+  }
+
+  .calendar-page .calendar-cell {
+    align-items: center;
+    gap: 4px;
+    min-height: 54px;
+    padding: 5px 1px;
+  }
+
+  .calendar-page .calendar-cell > span:first-child {
+    margin: 0;
+  }
+
+  .calendar-page .calendar-cell .MuiChip-root {
+    max-width: 100%;
+  }
+
+  .calendar-page .calendar-cell .MuiChip-label {
+    overflow: visible;
+    padding-inline: 5px;
+  }
+}
+
+@media (max-width: 420px) {
+  .calendar-page .calendar-cell > span:first-child {
+    height: 20px;
+    max-width: 100%;
+    min-width: 0;
+    padding-inline: 3px;
+  }
+
+  .calendar-page .calendar-cell .MuiChip-root {
+    height: 18px;
+    min-width: 0;
+  }
+
+  .calendar-page .calendar-cell .MuiChip-label {
+    padding-inline: 3px;
+  }
+}

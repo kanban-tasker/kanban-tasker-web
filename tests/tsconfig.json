@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client", "vitest/globals"],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "paths": { "/src/*": ["../src/*"] },
+    "strict": true
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../scripts/**/*.ts",
+    "../scripts/**/*.mts",
+    "../vitest.config.ts",
+    "../playwright.config.ts"
+  ]
+}

@@ -1,0 +1,124 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { useTaskAttachments } from '../../src/hooks/useTaskAttachments';
+import type { TaskAttachmentDto } from '../../src/models/kanban';
+import { apiDouble, deferred } from '../support/transport';
+import { task } from '../support/models';
+
+function attachment(id: number, taskId = 7, workspaceId = 3): TaskAttachmentDto {
+  return {
+    id,
+    taskId,
+    workspaceId,
+    fileName: 'test.txt',
+    originalFileName: 'test.txt',
+    contentType: 'text/plain',
+    sizeBytes: 4,
+    sha256: '',
+    storageProvider: 'fixture',
+    uploadStatus: 'active',
+    createdAt: '2026-10-01T00:00:00Z',
+  };
+}
+
+it('reuses an uncertain upload identity only on explicit retry, without replaying an accepted intent', async () => {
+  let fail = true;
+
+  const upload = vi.fn(async () => {
+    if (fail) throw new Error('Response lost');
+
+    return attachment(81);
+  });
+
+  const api = apiDouble({
+    uploadAttachment: upload,
+    getAttachmentPage: async () => ({ items: [], nextCursor: null, collectionVersion: 'v1' }),
+  });
+
+  const billingDenied = vi.fn();
+
+  const { result } = renderHook(() =>
+    useTaskAttachments({
+      api,
+      selectedTask: task({ id: 7 }),
+      selectedTaskWorkspaceId: 3,
+      onBillingDenied: billingDenied,
+    }),
+  );
+
+  await waitFor(() => expect(result.current.ready).toBe(true));
+
+  const file = new File(['test'], 'test.txt', { type: 'text/plain' });
+
+  await act(() => result.current.uploadAttachments([file]));
+
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(result.current.uploadItems[0].status).toBe('failed');
+
+  const intent = result.current.uploadItems[0];
+
+  await act(() => result.current.retryUpload(intent));
+
+  expect(upload).toHaveBeenCalledTimes(2);
+
+  fail = false;
+  await act(() => result.current.retryUpload(result.current.uploadItems[0]));
+
+  expect(upload).toHaveBeenCalledTimes(3);
+
+  const calls = vi.mocked(api.uploadAttachment).mock.calls;
+
+  expect(new Set(calls.map((call) => call[2])).size).toBe(1);
+  expect(result.current.uploadItems).toEqual([]);
+
+  await act(() => result.current.retryUpload(intent));
+
+  expect(upload).toHaveBeenCalledTimes(3);
+
+  await act(() => result.current.uploadAttachments([file]));
+
+  expect(upload).toHaveBeenCalledTimes(4);
+  expect(vi.mocked(api.uploadAttachment).mock.calls[3][2]).not.toBe(calls[0][2]);
+});
+
+it('ignores a held upload after its task owner is replaced', async () => {
+  const held = deferred<TaskAttachmentDto>();
+  const upload = vi.fn(() => held.promise);
+  const changed = vi.fn();
+  const billingDenied = vi.fn();
+
+  const api = apiDouble({
+    uploadAttachment: upload,
+    getAttachmentPage: async () => ({ items: [], nextCursor: null, collectionVersion: 'v1' }),
+  });
+
+  const { result, rerender } = renderHook(
+    ({ taskId }) =>
+      useTaskAttachments({
+        api,
+        selectedTask: task({ id: taskId }),
+        selectedTaskWorkspaceId: 3,
+        onBillingDenied: billingDenied,
+        onAttachmentsChanged: changed,
+      }),
+    { initialProps: { taskId: 7 } },
+  );
+
+  await waitFor(() => expect(result.current.ready).toBe(true));
+
+  let pending!: Promise<void>;
+
+  act(() => {
+    pending = result.current.uploadAttachments([new File(['test'], 'test.txt')]);
+  });
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  rerender({ taskId: 9 });
+  await act(async () => {
+    held.resolve(attachment(81));
+    await pending;
+  });
+
+  expect(result.current.uploadItems).toEqual([]);
+  expect(result.current.receipts).toEqual([]);
+  expect(changed).not.toHaveBeenCalled();
+});

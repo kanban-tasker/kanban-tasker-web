@@ -1,0 +1,125 @@
+.auth-bootstrap-page {
+  box-sizing: border-box;
+  align-items: center;
+  background:
+    radial-gradient(circle at top left, rgba(12, 102, 228, 0.14), transparent 34rem),
+    var(--kt-app-bg);
+  color: var(--kt-text);
+  display: flex;
+  min-height: 100vh;
+  padding: calc(32px + env(safe-area-inset-top)) calc(32px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(32px + env(safe-area-inset-left));
+}
+
+.auth-bootstrap-card {
+  background: var(--kt-panel);
+  border: 1px solid var(--kt-border);
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgba(9, 30, 66, 0.18);
+  display: grid;
+  gap: 16px;
+  margin: 0 auto;
+  max-width: 640px;
+  padding: 32px;
+  width: min(100%, 640px);
+}
+
+.auth-bootstrap-card h1 {
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+  line-height: 1.1;
+  margin: 0;
+}
+
+.auth-bootstrap-card p {
+  color: var(--kt-text);
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.auth-bootstrap-label {
+  align-self: start;
+  background: rgba(255, 171, 0, 0.16);
+  border: 1px solid rgba(255, 171, 0, 0.34);
+  border-radius: 999px;
+  color: #a54800;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 8px 12px;
+  text-transform: uppercase;
+}
+
+.auth-bootstrap-help {
+  color: var(--kt-muted) !important;
+}
+
+.auth-bootstrap-detail {
+  background: rgba(9, 30, 66, 0.06);
+  border: 1px solid var(--kt-border);
+  border-radius: 8px;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+}
+
+.auth-bootstrap-detail strong {
+  color: var(--kt-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.auth-bootstrap-detail span {
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 0.94rem;
+}
+
+.auth-bootstrap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.auth-bootstrap-actions button,
+.auth-bootstrap-actions a {
+  align-items: center;
+  border-radius: 8px;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 800;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 16px;
+  text-decoration: none;
+}
+
+.auth-bootstrap-actions button {
+  background: var(--kt-accent);
+  border: 1px solid var(--kt-accent);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.auth-bootstrap-actions a {
+  border: 1px solid var(--kt-border);
+  color: var(--kt-text);
+}
+
+:root[data-theme='dark'] .auth-bootstrap-page {
+  background:
+    radial-gradient(circle at top left, rgba(87, 157, 255, 0.16), transparent 34rem),
+    var(--kt-app-bg);
+}
+
+:root[data-theme='dark'] .auth-bootstrap-label {
+  color: #ffd27c;
+}
+
+:root[data-theme='dark'] .auth-bootstrap-card {
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.32);
+}
+
+:root[data-theme='dark'] .auth-bootstrap-detail {
+  background: rgba(255, 255, 255, 0.05);
+}
