@@ -1,0 +1,22 @@
+workflow: GitFlow/v1
+tag-prefix: '[vV]'
+update-build-number: true
+branches:
+  main:
+    mode: ContinuousDeployment
+  feature:
+    # Use GitFlow feature versioning for bugfix, automation and dependency branches too.
+    regex: '^(?:features?[/-]|bugfix/|codex/|deps/)(?<BranchName>.+)'
+  develop:
+    label: alpha
+  release:
+    label: beta
+    mode: ContinuousDelivery
+    source-branches:
+      - develop
+      - main
+  hotfix:
+    label: beta
+    mode: ContinuousDelivery
+    source-branches:
+      - main
