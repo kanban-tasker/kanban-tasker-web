@@ -2,8 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { publicSettings } from './scripts/publicSettings';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  envPrefix: [],
+  define: publicSettings(mode),
   plugins: [
     react(),
     {
@@ -28,4 +31,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
