@@ -61,7 +61,7 @@ export function SignInPage({
       </Button>
       <section className="signin-shell">
         <Stack className="signin-brand" direction="row" spacing={1.25}>
-          <span className="signin-logo"><img alt="" src="/boards.svg" /></span>
+          <span className="signin-logo"><img alt="" src="/kanban-tasker-logo.png" /></span>
           <Box>
             <Typography className="signin-product">Kanban Tasker</Typography>
             <Typography color="text.secondary" variant="body2">

@@ -1,5 +1,7 @@
 # Third-party notices
 
+Official Kanban Tasker icons and logos are covered separately in ARTWORK.md in the source repository. You may use them for private builds and contributions. Use your own name and artwork for an independent release or hosted service.
+
 The [MIT license](LICENSE.txt) covers original project code. Third-party software, fonts, icons and brands retain their respective terms. Use distinct branding for independent releases.
 
 The project MIT license includes the original neutral boards icon and the sample screenshot, apart from third-party work they contain. The official hosted brand and provider marks are separate.

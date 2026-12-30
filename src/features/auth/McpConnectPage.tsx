@@ -19,7 +19,7 @@ export function McpConnectPage({ apiBase, request, account, developmentAuth, onC
     <main className="mcp-connect-page">
       <div className="mcp-connect-shell">
         <Stack className="mcp-connect-brand" direction="row" spacing={1.25}>
-          <img alt="" src="/boards.svg" width={36} height={36} />
+          <img alt="" src="/kanban-tasker-logo.png" width={36} height={36} />
           <Typography sx={{ fontWeight: 750 }}>Kanban Tasker</Typography>
         </Stack>
 
