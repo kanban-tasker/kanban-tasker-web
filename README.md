@@ -19,7 +19,7 @@ _A fictional community garden project on an independent server with Billing disa
 
 ### Try the client without an API
 
-From this checkout, use Node 24 and Corepack with the pinned Yarn 4.12.0. Playwright starts a temporary loopback server and supplies the test data.
+From this checkout, use Node 24.15+ and Corepack with the pinned Yarn 4.12.0. Playwright starts a temporary loopback server and supplies the test data.
 
 ```sh
 corepack yarn install --immutable
@@ -47,7 +47,7 @@ Create a board, save a task and reload its page. Check `member` in a second brow
 
 ### Develop against the API
 
-Use Node 24 and Corepack with the pinned Yarn 4.12.0. If the stack above is running, first run `docker compose stop web` from the API checkout to release port 51472. In this **React checkout**, run the following.
+Use Node 24.15+ and Corepack with the pinned Yarn 4.12.0. If the stack above is running, first run `docker compose stop web` from the API checkout to release port 51472. In this **React checkout**, run the following.
 
 ```sh
 corepack yarn install --immutable
@@ -70,7 +70,7 @@ Enable only the Microsoft, Google or Apple registrations you own. Match the API'
 
 ## Checks
 
-From a clean React checkout with Node 24 and Corepack, run the following. These tests use fictional data and need no external registration.
+From a clean React checkout with Node 24.15+ and Corepack, run the following. These tests use fictional data and need no external registration.
 
 ```sh
 corepack yarn install --immutable

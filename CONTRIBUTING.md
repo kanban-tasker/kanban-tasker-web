@@ -4,7 +4,7 @@ Start with the [local setup](README.md). Work from the current development revis
 
 ## Local checks
 
-Use Node 24 with the repository lockfile and Corepack. Run browser tests in a disposable Chromium profile. Set the API origin and the allowed web origin together before building the static site.
+Use Node 24.15+ with the repository lockfile and Corepack. Run browser tests in a disposable Chromium profile. Set the API origin and the allowed web origin together before building the static site.
 
 ```sh
 corepack yarn install --immutable
