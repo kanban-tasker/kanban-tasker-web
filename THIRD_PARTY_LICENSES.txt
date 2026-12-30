@@ -3002,7 +3002,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ========================================================================
 isexe 4.0.0 (License)
 lru-cache 11.5.3 (License)
-tar 8.1.6 (License)
+tar 8.2.3 (License)
 ========================================================================
 
 # Blue Oak Model License
