@@ -48,6 +48,7 @@ import { MicrosoftTodoPage } from './features/microsoftTodo/MicrosoftTodoPage';
 import { OverviewPage } from './features/overview/OverviewPage';
 import { SchedulerPage } from './features/scheduler/SchedulerPage';
 import { TaskCalendarPage } from './features/calendar/TaskCalendarPage';
+import { attachmentFileLimit } from './utils/attachments';
 import { useTaskAttachments } from './hooks/useTaskAttachments';
 import { useTaskSteps } from './hooks/useTaskSteps';
 import { useTaskActivity } from './hooks/useTaskActivity';
@@ -378,6 +379,10 @@ export default function App() {
   }, [api]);
   const taskAttachments = useTaskAttachments({
     api,
+    fileLimitBytes: attachmentFileLimit(independent,
+      api && billingSnapshotApi === api && billingSnapshot.billingEnabled === false
+        ? billingSnapshot.entitlements?.features['attachments.max_file_size_bytes']
+        : undefined),
     enabled: isTaskDrawerOpen,
     ownerSignal: attachmentOwnerSignal,
     selectedTask,

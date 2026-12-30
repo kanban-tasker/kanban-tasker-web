@@ -2,7 +2,7 @@ import { independent } from '../config/env';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TaskAttachmentDto, TaskDto } from '../models/kanban';
 import { KanbanApi, KanbanApiAuthError, KanbanApiError } from '../services/kanbanApi';
-import { createClientUploadId, maxAttachmentSizeBytes, maxAttachmentSizeLabel } from '../utils/attachments';
+import { createClientUploadId, managedFileLimitBytes } from '../utils/attachments';
 import { AzureBlobUploadCanceledError } from '../utils/azureBlobUpload';
 import { saveBlob } from '../utils/blobDownload';
 import { BoundedBoardWindow, type BoardWindowBookmark, type BoardWindowState } from '../features/shared/BoundedBoardWindow';
@@ -29,6 +29,7 @@ type UseTaskAttachmentsOptions = {
   selectedTaskWorkspaceId?: number;
   selectedWorkspaceId?: number;
   enabled?: boolean;
+  fileLimitBytes?: number | null;
   ownerSignal?: AbortSignal;
   onBillingDenied: (error: KanbanApiError) => void;
   onAttachmentsChanged?: () => void | Promise<void>;
@@ -40,6 +41,7 @@ export function useTaskAttachments({
   selectedTaskWorkspaceId,
   selectedWorkspaceId,
   enabled = true,
+  fileLimitBytes = managedFileLimitBytes,
   ownerSignal,
   onBillingDenied,
   onAttachmentsChanged,
@@ -275,9 +277,10 @@ export function useTaskAttachments({
       return;
     }
 
-    const validFiles = files.filter((file) => file.size > 0 && file.size <= maxAttachmentSizeBytes);
-    const oversizedFile = files.find((file) => file.size > maxAttachmentSizeBytes);
-    setError(oversizedFile ? `${oversizedFile.name} is larger than the ${maxAttachmentSizeLabel} attachment limit.` : '');
+    const validFiles = files.filter((file) => file.size > 0 && (fileLimitBytes === null || file.size <= fileLimitBytes));
+    const oversizedFile = fileLimitBytes === null ? undefined : files.find((file) => file.size > fileLimitBytes);
+    const label = fileLimitBytes === managedFileLimitBytes ? '150 MB' : fileLimitBytes?.toLocaleString() + ' bytes';
+    setError(oversizedFile ? `${oversizedFile.name} is larger than the ${label} attachment limit.` : '');
 
     if (!validFiles.length) {
       return;
@@ -303,7 +306,7 @@ export function useTaskAttachments({
 
       await uploadOne(item, selectedTask.id, workspaceId, generation);
     }
-  }, [api, key, getTaskWorkspaceId, selectedTask?.id, uploadOne]);
+  }, [api, key, fileLimitBytes, getTaskWorkspaceId, selectedTask?.id, uploadOne]);
 
   const cancelUpload = useCallback((item: AttachmentUploadItem) => {
     canceledUploadIds.current.add(item.id);
