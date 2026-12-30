@@ -6,6 +6,8 @@ The project MIT license includes the original neutral boards icon and the sample
 
 The Google Identity Services SDK renders the active sign-in button. The account and refresh views use [Google's supplied G](https://developers.google.com/static/identity/images/g-logo.png), stored unchanged as `src/features/auth/g-logo.png`. Follow [Google's branding guidelines](https://developers.google.com/identity/branding-guidelines). Keep the Microsoft mark and the Apple sign-in label in their provider contexts. Preserve [Lucide and Feather notices](THIRD_PARTY_LICENSES.txt) when shipping the icon components.
 
+The `@mui/icons-material` React components use the MIT license. The underlying [Google Material Icons](https://developers.google.com/fonts/docs/material_icons#licensing) artwork uses the Apache License 2.0. Its terms are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+
 `yarn build` writes `LICENSE.txt`, `THIRD_PARTY_LICENSES.txt` and `THIRD_PARTY_NOTICES.md` to the site root. Keep all three files with the site, including the notification worker and static assets.
 
 ## Dependency references
