@@ -41,6 +41,8 @@ docker run --rm -p 127.0.0.1:51472:8080 boards-web
 
 Open [the client](http://127.0.0.1:51472). Stop the foreground container with Ctrl+C. The image runs unprivileged Nginx on port 8080. [The example configuration](../community/site.conf) handles deep links and refuses local API and OIDC callback paths. It supplies no API proxy. Add external routing for a shared origin. For separate HTTPS origins, rebuild with your public API origin.
 
+Run `node community/check-site.ts` from another terminal to verify the local container. Browser navigation and `/auth/callback` should load the app. API, server sign-in and mobile callback requests should receive an uncached 404. The example access log omits query strings and referrers.
+
 For individual provider buttons pass `--build-arg BOARDS_SIGN_IN_MODE=direct` plus the selected [provider flags and public values](configuration.md#browser-inputs). The default is `oidc`. Use the API checkout's `compose.providers.yaml` example for a separate loopback test. A running container retains its build values.
 
 ## Verify a release
