@@ -157,3 +157,29 @@ it.each([
   expect(upload).toHaveBeenCalledTimes(allowed ? 1 : 0);
   if (!allowed && size > 0) expect(result.current.error).toMatch(/larger than/);
 });
+
+it('keeps the skipped-file warning when another file finishes and refreshes the attachment list', async () => {
+  const onBillingDenied = vi.fn();
+  const upload = vi.fn(async () => attachment(81));
+  const api = apiDouble({
+    uploadAttachment: upload,
+    getAttachmentPage: async () => ({ items: [], nextCursor: null, collectionVersion: 'v1' }),
+  });
+  const { result, rerender } = renderHook(
+    (id: number) => useTaskAttachments({ api, selectedTask: task({ id }), selectedTaskWorkspaceId: 3, onBillingDenied, fileLimitBytes: 4 }),
+    { initialProps: 7 },
+  );
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  const allowed = new File(['abcd'], 'ok.txt');
+  const skipped = new File(['abcde'], 'too-big.txt');
+  await act(() => result.current.uploadAttachments([allowed, skipped]));
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(result.current.error).toContain('too-big.txt');
+  await act(() => result.current.uploadAttachments([allowed]));
+  expect(result.current.error).toBe('');
+  await act(() => result.current.uploadAttachments([skipped]));
+  expect(result.current.error).toContain('too-big.txt');
+  rerender(8);
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  expect(result.current.error).toBe('');
+});
