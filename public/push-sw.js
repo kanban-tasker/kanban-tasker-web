@@ -35,7 +35,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: payload.body || 'You have a task reminder.',
     data,
-    icon: '/boards.svg',
+    icon: '/favicon.png',
     tag: reminderTag,
     renotify: Boolean(reminderTag),
   };
