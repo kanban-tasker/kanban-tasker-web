@@ -76,6 +76,7 @@ it('keeps fresh reminders distinct and drops expired or malformed reminder data'
   });
 
   expect(w.showNotification.mock.calls[0][1].tag).toBe('kanban-reminder-1');
+  expect(w.showNotification.mock.calls[0][1].icon).toBe('/favicon.png');
 
   for (const data of [
     { reminderJobId: 2, expiresAt: new Date(now).toISOString() },

@@ -1886,7 +1886,7 @@ export default function App() {
   }) => (
     <>
       <div className="rail-brand-row">
-        <span className="rail-logo"><img alt="" src="/boards.svg" /></span>
+        <span className="rail-logo"><img alt="" src="/kanban-tasker-logo.png" /></span>
         <Tooltip disableInteractive placement="right" title={toggleLabel}>
           <button
             aria-controls={controlsId}
@@ -2008,7 +2008,7 @@ export default function App() {
       ) : !api && (browserSessionSnapshot.status === 'loading' || isCompletingMicrosoftSignIn) ? (
         <Box component="main" className="signin-page" sx={{ justifyContent: 'center' }}>
           <Box role="status" aria-label="Loading Kanban Tasker" sx={{ display: 'grid', justifyItems: 'center', gap: 2 }}>
-            <img alt="" src="/boards.svg" width={40} height={40} />
+            <img alt="" src="/kanban-tasker-logo.png" width={40} height={40} />
             <Typography color="text.secondary">Loading Kanban Tasker…</Typography>
           </Box>
         </Box>

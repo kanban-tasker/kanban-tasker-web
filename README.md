@@ -86,11 +86,11 @@ For a quick browser check use `corepack yarn playwright test tests/browser/accou
 
 ## Forks and branding
 
-You can fork the repository, build locally and contribute without renaming anything. If you distribute your own app or offer a separate service, please use a distinct name and logo. You can say “based on Kanban Tasker” without presenting your version as official.
+Local builds include the official Kanban Tasker icons. You can clone, fork, test and contribute with them in place. Before distributing your own app or offering your own service, choose a distinct name and replace the official artwork. The [artwork terms](ARTWORK.md) list the files to replace. You may describe your project as “based on Kanban Tasker.”
 
 Use your own site title, favicon, web app manifest and support links. Configure your own domain and sign-in registrations. Keep provider logos with their sign-in controls and follow the [provider notices](THIRD_PARTY_NOTICES.md).
 
-The [MIT license](LICENSE.txt) covers the original code and neutral sample artwork. Keep the copyright and license notices. The official Kanban Tasker name and logo are separate from the sample artwork. This guidance does not add conditions to the MIT license.
+The [MIT license](LICENSE.txt) covers original code and neutral sample artwork. Keep its copyright and license notices. The official icons and logos have separate terms.
 
 ## Project guides
 
