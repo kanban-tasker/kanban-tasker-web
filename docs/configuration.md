@@ -24,6 +24,36 @@ window._env_ = {
 
 All browser settings, build arguments and runtime files are public. Keep private keys, client secrets, cookies, payment tokens and generated test identities on the server. Use a dedicated web origin and registrations for each installation.
 
+## Reuse settings across checkouts
+
+Use a local `.env.local` with individual public fields for a quick start. If you maintain several environments, you can keep a JSON file in a **separate private checkout** and select it once. Put only this pointer in the web client's ignored `.env.local`. Use your own absolute path, with forward slashes on Windows.
+
+```dotenv
+KANBAN_SETTINGS_FILE=/home/developer/site-settings/web.json
+```
+
+For example, this installation uses the API's OpenID Connect sign-in in development and on its hosted site.
+
+```json
+{
+  "development": {
+    "VITE_AUTH_MODE": "oidc",
+    "VITE_API_BASE_URL": "http://127.0.0.1:51470"
+  },
+  "production": {
+    "VITE_AUTH_MODE": "oidc",
+    "VITE_API_BASE_URL": "https://api.example.invalid",
+    "VITE_DEPLOYMENT_ENVIRONMENT": "production"
+  }
+}
+```
+
+Run `corepack yarn dev` for `development` or `corepack yarn build` for `production`. To build a separate staging site, add a `staging` section and run `corepack yarn build --mode staging`. A mode selects one complete group of public browser settings. Restart Vite after editing the file. Missing modes, unknown fields, non-string values, and a deployment environment that disagrees with the mode stop the build.
+
+The selected group replaces the Vite inputs from the shell and dotenv files. The host's runtime settings still take precedence. With no pointer, the usual documented Vite inputs work. The [Vite allowlist](../scripts/publicSettings.ts) excludes unrelated fields from browser builds. CI refuses the local pointer. Use explicit public settings or runtime injection in CI. Docker builds accept the arguments listed below.
+
+Choose `oidc` to delegate sign-in to the API or `direct` to show configured providers individually. Either works with `SelfHosted` and `SelfHostedWithBilling`. With Billing disabled, the API supplies access and feature policy without requiring a payment service. With Billing enabled, the client waits for the server's entitlements. The managed service uses its own provider registrations and release pipeline. No private configuration or managed subscription is required to build this client.
+
 ## Browser inputs
 
 Every name in this table works as a Vite key and a runtime string key. The final column identifies build arguments accepted by [the community Dockerfile](../community/Dockerfile).
