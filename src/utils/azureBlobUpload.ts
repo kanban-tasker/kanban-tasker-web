@@ -8,6 +8,7 @@ export type AzureBlobUploadSession = {
 
 const defaultBlockSizeBytes = 8 * 1024 * 1024;
 const defaultBlockUploadConcurrency = 2;
+const maxCommittedBlocks = 50_000;
 const maxAttempts = 3;
 
 type ProgressCallback = (percent: number) => void;
@@ -65,6 +66,12 @@ async function uploadBlockBlob(
 
   if (options.signal?.aborted) {
     throw new AzureBlobUploadCanceledError();
+  }
+
+  // A block list beyond this transport limit can never be committed.
+  // Single-request storage providers do not use the Azure block protocol.
+  if (!Number.isSafeInteger(blockSize) || Math.ceil(file.size / blockSize) > maxCommittedBlocks) {
+    throw new Error('This file needs a larger upload block size. Contact the server administrator.');
   }
 
   options.signal?.addEventListener('abort', abortUploads, { once: true });

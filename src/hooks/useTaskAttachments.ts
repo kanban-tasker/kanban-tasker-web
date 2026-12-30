@@ -2,7 +2,7 @@ import { independent } from '../config/env';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TaskAttachmentDto, TaskDto } from '../models/kanban';
 import { KanbanApi, KanbanApiAuthError, KanbanApiError } from '../services/kanbanApi';
-import { createClientUploadId, maxAttachmentSizeBytes, maxAttachmentSizeLabel } from '../utils/attachments';
+import { createClientUploadId, managedFileLimitBytes } from '../utils/attachments';
 import { AzureBlobUploadCanceledError } from '../utils/azureBlobUpload';
 import { saveBlob } from '../utils/blobDownload';
 import { BoundedBoardWindow, type BoardWindowBookmark, type BoardWindowState } from '../features/shared/BoundedBoardWindow';
@@ -29,6 +29,7 @@ type UseTaskAttachmentsOptions = {
   selectedTaskWorkspaceId?: number;
   selectedWorkspaceId?: number;
   enabled?: boolean;
+  fileLimitBytes?: number | null;
   ownerSignal?: AbortSignal;
   onBillingDenied: (error: KanbanApiError) => void;
   onAttachmentsChanged?: () => void | Promise<void>;
@@ -40,6 +41,7 @@ export function useTaskAttachments({
   selectedTaskWorkspaceId,
   selectedWorkspaceId,
   enabled = true,
+  fileLimitBytes = managedFileLimitBytes,
   ownerSignal,
   onBillingDenied,
   onAttachmentsChanged,
@@ -54,6 +56,7 @@ export function useTaskAttachments({
   const [isLoading, setIsLoading] = useState(false);
   const [busyAttachmentId, setBusyAttachmentId] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [fileLimitWarning, setFileLimitWarning] = useState('');
   const [page, setPage] = useState<BoardWindowState<TaskAttachmentDto> | null>(null);
   const pageController = useRef<BoundedBoardWindow<TaskAttachmentDto> | null>(null);
   const recoveryAnchor = useRef<ViewportAnchor | undefined>(undefined);
@@ -100,6 +103,7 @@ export function useTaskAttachments({
     receiptIds.current.clear(); setReceipts([]);
     setUploadItems([]);
     setError('');
+    setFileLimitWarning('');
     setIsLoading(false);
     setBusyAttachmentId(null);
   }, []);
@@ -153,8 +157,12 @@ export function useTaskAttachments({
       setPage(state);
       setIsLoading(state.loading);
       setError(state.error ?? '');
-      if (state.accessDenied) { receiptIds.current.clear(); setReceipts([]); setRestoration(undefined); }
-      else {
+      if (state.accessDenied) {
+        receiptIds.current.clear();
+        setReceipts([]);
+        setRestoration(undefined);
+        setFileLimitWarning('');
+      } else {
         const preserveReceiptAnchor = deletedId.current !== undefined;
         setRestoration(current => anchor as AttachmentViewport ?? (preserveReceiptAnchor ? current : undefined));
         if (!state.loading && !state.error && readPublicationVersion.current === state.collectionVersion) {
@@ -275,9 +283,12 @@ export function useTaskAttachments({
       return;
     }
 
-    const validFiles = files.filter((file) => file.size > 0 && file.size <= maxAttachmentSizeBytes);
-    const oversizedFile = files.find((file) => file.size > maxAttachmentSizeBytes);
-    setError(oversizedFile ? `${oversizedFile.name} is larger than the ${maxAttachmentSizeLabel} attachment limit.` : '');
+    const validFiles = files.filter((file) => file.size > 0 && (fileLimitBytes === null || file.size <= fileLimitBytes));
+    const oversizedFile = fileLimitBytes === null ? undefined : files.find((file) => file.size > fileLimitBytes);
+    const label = fileLimitBytes === managedFileLimitBytes ? '150 MB' : fileLimitBytes?.toLocaleString() + ' bytes';
+    // A successful upload refreshes the list. Preserve the warning for files skipped in the same selection.
+    setError('');
+    setFileLimitWarning(oversizedFile ? `${oversizedFile.name} is larger than the ${label} attachment limit.` : '');
 
     if (!validFiles.length) {
       return;
@@ -303,7 +314,7 @@ export function useTaskAttachments({
 
       await uploadOne(item, selectedTask.id, workspaceId, generation);
     }
-  }, [api, key, getTaskWorkspaceId, selectedTask?.id, uploadOne]);
+  }, [api, key, fileLimitBytes, getTaskWorkspaceId, selectedTask?.id, uploadOne]);
 
   const cancelUpload = useCallback((item: AttachmentUploadItem) => {
     canceledUploadIds.current.add(item.id);
@@ -441,7 +452,7 @@ export function useTaskAttachments({
     isLoading: owns() && isLoading,
     isUploading: owns() && uploadItems.some((item) => item.status === 'queued' || item.status === 'uploading' || item.status === 'verifying'),
     busyAttachmentId: owns() ? busyAttachmentId : null,
-    error: owns() ? error : '',
+    error: owns() ? error || fileLimitWarning : '',
     clearAttachments,
     loadAttachments,
     loadMoreAttachments,

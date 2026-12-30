@@ -119,3 +119,9 @@ The following process values affect tests only. Leave optional flags unset for n
 | `SCHEDULE_WINDOW_CPU_RATE` | `1`. Integer from 1 to 4 for the schedule window test's CPU throttle. |
 
 See [integration checks](development.md#disposable-integration-checks) for smoke script arguments and required local files.
+
+## Attachment size
+
+Independent web builds use the operator’s API for upload authorization. With Billing disabled, a positive integer in the server’s `attachments.max_file_size_bytes` feature sets a per-file limit in bytes. Zero means the operator has set no file cap. If an older server omits the setting, the browser asks the server to approve the upload. With Billing enabled, the server checks the plan and installation limits. No browser setting can grant extra storage.
+
+Storage capacity, blocked extensions and proxy request limits still apply. For Azure block uploads, the block size must keep each file within [Azure’s 50,000 committed blocks](https://learn.microsoft.com/en-us/rest/api/storageservices/put-block-list). The managed web build retains its existing 150 MiB client check.
