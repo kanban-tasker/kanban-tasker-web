@@ -4,6 +4,15 @@
 
 Choose one independent sign-in mode and configure the same installation on the API. Login and the Billing profile are separate decisions. The API enforces membership, access policies and [plan limits](development.md#account-and-plan-behavior).
 
+## Set up a checkout once
+
+1. Choose the server first. With `SelfHosted`, the API supplies access and feature policy without a payment service. With `SelfHostedWithBilling`, configure the product and service credentials on the API. Both support [single sign-on](#single-sign-on) or [direct sign-in](#direct-sign-in). The React client needs only its public settings.
+2. In this checkout, install the pinned dependencies with Node 24.15+ and `corepack yarn install --immutable`. Run `git check-ignore .env.local` and confirm it prints the filename. Keep any existing local overrides until you have reviewed them.
+3. For one self-hosted site, put the fields from the matching sign-in section in `.env.local`. For several sites or a managed installation, use the [external file](#reuse-settings-across-checkouts) instead. If your operator supplies a profile, use it only in a trusted checkout. There is no configuration generation step.
+4. Start the API and identity service. Run `corepack yarn dev` on the origin registered with the API. For the [local stack](../README.md#develop-against-the-api), use `corepack yarn dev --host 127.0.0.1 --port 51472 --strictPort`. Sign in with a test account, open Boards and reload. Confirm the browser requests the intended API origin and that signing out returns to the sign-in page.
+
+**Before contributing, including from a fork**, use a clean checkout with fictional settings and a separate browser profile. Never commit the pointer, deployment JSON, generated runtime script, bundles, registrations, credentials, local paths, cookies or traces. Keep these out of issue attachments and pull requests too. Review `git status --short` and `git diff --cached` before pushing. Ignored files are still accessible to scripts running in your checkout.
+
 ## How settings load
 
 Use an ignored `.env.local` at the repository root for development. Restart Vite after changes. Rebuild static files after changing build inputs. The [settings reader](../src/config/env.ts) evaluates each key at startup in this order.
@@ -26,7 +35,7 @@ All browser settings, build arguments and runtime files are public. Keep private
 
 ## Reuse settings across checkouts
 
-Use a local `.env.local` with individual public fields for a quick start. If you maintain several environments, you can keep a JSON file in a **separate private checkout** and select it once. Put only this pointer in the web client's ignored `.env.local`. Use your own absolute path, with forward slashes on Windows.
+Keep the JSON in a separate private location outside this checkout, its public files and any container build context. In the web client's ignored `.env.local`, put only the pointer below. Replace the example with an absolute path, using forward slashes on Windows. Never prefix the pointer with `VITE_`.
 
 ```dotenv
 KANBAN_SETTINGS_FILE=/home/developer/site-settings/web.json
@@ -40,6 +49,11 @@ For example, this installation uses the API's OpenID Connect sign-in in developm
     "VITE_AUTH_MODE": "oidc",
     "VITE_API_BASE_URL": "http://127.0.0.1:51470"
   },
+  "staging": {
+    "VITE_AUTH_MODE": "oidc",
+    "VITE_API_BASE_URL": "https://api-staging.example.invalid",
+    "VITE_DEPLOYMENT_ENVIRONMENT": "staging"
+  },
   "production": {
     "VITE_AUTH_MODE": "oidc",
     "VITE_API_BASE_URL": "https://api.example.invalid",
@@ -48,11 +62,18 @@ For example, this installation uses the API's OpenID Connect sign-in in developm
 }
 ```
 
-Run `corepack yarn dev` for `development` or `corepack yarn build` for `production`. To build a separate staging site, add a `staging` section and run `corepack yarn build --mode staging`. A mode selects one complete group of public browser settings. Restart Vite after editing the file. Missing modes, unknown fields, non-string values, and a deployment environment that disagrees with the mode stop the build.
+Replace the example HTTPS origins with your own. Use the normal package commands in your IDE or terminal.
 
-The selected group replaces the Vite inputs from the shell and dotenv files. The host's runtime settings still take precedence. With no pointer, the usual documented Vite inputs work. The [Vite allowlist](../scripts/publicSettings.ts) excludes unrelated fields from browser builds. CI refuses the local pointer. Use explicit public settings or runtime injection in CI. Docker builds accept the arguments listed below.
+| Command | JSON section | Result |
+| --- | --- | --- |
+| `corepack yarn dev` | `development` | Local Vite server |
+| `corepack yarn dev --mode play-local` | `play-local` | Optional local profile. Add this section first and follow the [Google checks](#google-deployment-checks) if enabled. |
+| `corepack yarn build --mode staging` | `staging` | Staging bundle in `dist/` |
+| `corepack yarn build` | `production` | Release bundle in `dist/` |
 
-Choose `oidc` to delegate sign-in to the API or `direct` to show configured providers individually. Either works with `SelfHosted` and `SelfHostedWithBilling`. With Billing disabled, the API supplies access and feature policy without requiring a payment service. With Billing enabled, the client waits for the server's entitlements. The managed service uses its own provider registrations and release pipeline. No private configuration or managed subscription is required to build this client.
+The shell takes priority over dotenv files when selecting the pointer. A selected section **replaces** all Vite field inputs, including shell overrides. Omitted fields use application defaults unless the host supplies a [runtime value](#how-settings-load). Missing or empty sections, unknown fields, non-string values and conflicting deployment environment names stop startup or compilation. Check the mode spelling and restart Vite after edits. Each build replaces `dist/`. Opening a bundle can contact that environment.
+
+Without the pointer, the [allowlist](../scripts/publicSettings.ts) selects documented fields from the shell and dotenv files. CI rejects the local pointer. Run [browser tests](development.md) from a clean checkout without it. Use explicit public inputs or runtime injection for CI and the listed build arguments for Docker. A local build never publishes or authorizes a managed release.
 
 ## Browser inputs
 
