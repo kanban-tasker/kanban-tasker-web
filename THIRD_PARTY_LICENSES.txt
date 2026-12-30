@@ -1030,7 +1030,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-abbrev 4.0.0 (License)
+abbrev 5.0.0 (License)
 ========================================================================
 
 This software is dual-licensed under the ISC and MIT licenses.
@@ -2977,10 +2977,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
 isexe 2.0.0 (License)
-nopt 9.0.0 (License)
+nopt 10.0.1 (License)
 semver 7.8.6 (License)
 which 2.0.2 (License)
-which 6.0.1 (License)
+which 7.0.0 (License)
 ========================================================================
 
 The ISC License
@@ -3918,7 +3918,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-node-gyp 12.3.0 (License)
+node-gyp 13.2.0 (License)
 ========================================================================
 
 Copyright (c) 2020 Node.js contributors. All rights reserved.
@@ -3951,7 +3951,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
-node-gyp 12.3.0 (License)
+node-gyp 13.2.0 (License)
 ========================================================================
 
 This software is made available under the terms of *either* of the licenses
@@ -3959,7 +3959,7 @@ found in LICENSE.APACHE or LICENSE.BSD. Contributions to this software is made
 under the terms of *both* these licenses.
 
 ========================================================================
-node-gyp 12.3.0 (License)
+node-gyp 13.2.0 (License)
 ========================================================================
 
 (The MIT License)
@@ -3988,7 +3988,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-node-gyp 12.3.0 (License)
+node-gyp 13.2.0 (License)
 xml-name-validator 5.0.0 (License)
 ========================================================================
 
@@ -4170,7 +4170,7 @@ Apache License
    END OF TERMS AND CONDITIONS
 
 ========================================================================
-node-gyp 12.3.0 (License)
+node-gyp 13.2.0 (License)
 ========================================================================
 
 Copyright (c) Donald Stufft and individual contributors.
@@ -4468,7 +4468,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-proc-log 6.1.0 (License)
+proc-log 7.0.0 (License)
 ========================================================================
 
 The ISC License
@@ -5331,7 +5331,6 @@ MATERIALS OR THE USE OR OTHER DEALINGS IN THE MATERIALS.
 ------------- End of ThirdPartyNotices ------------------------------------------- */
 
 ========================================================================
-undici 6.29.1 (License)
 undici 8.12.3 (License)
 ========================================================================
 
@@ -5358,7 +5357,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-undici 6.29.1 (License)
 undici 8.12.3 (License)
 undici-types 8.12.3 (License)
 undici-types 8.9.0 (License)

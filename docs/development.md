@@ -40,7 +40,7 @@ For a regression check use two fictional subscription tiers, a disabled mapping 
 
 ## Local test commands
 
-Use Node 24, Corepack and a clean checkout. Run `corepack yarn install --immutable` once. [The pinned Yarn version](../package.json) uses `node_modules` with telemetry disabled in [.yarnrc.yml](../.yarnrc.yml). Run the commands below from this checkout.
+Use Node 24.15+, Corepack and a clean checkout. Run `corepack yarn install --immutable` once. [The pinned Yarn version](../package.json) uses `node_modules` with telemetry disabled in [.yarnrc.yml](../.yarnrc.yml). Run the commands below from this checkout.
 
 | Command | Scope |
 | --- | --- |

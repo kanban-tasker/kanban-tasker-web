@@ -13,7 +13,7 @@ For local development use the [disposable stack](../README.md#run-the-local-stac
 
 ## Static build
 
-From the React checkout with Node 24 and Corepack, configure [your public inputs](configuration.md) and run the following.
+From the React checkout with Node 24.15+ and Corepack, configure [your public inputs](configuration.md) and run the following.
 
 ```sh
 corepack yarn install --immutable
