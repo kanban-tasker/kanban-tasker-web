@@ -4,6 +4,16 @@
 
 Choose one independent sign-in mode and configure the same installation on the API. Login and the Billing profile are separate decisions. The API enforces membership, access policies and [plan limits](development.md#account-and-plan-behavior).
 
+## Choose a sign-in method
+
+| Installation | Browser and API | What users see |
+| --- | --- | --- |
+| `SelfHosted` or `SelfHostedWithBilling` with an identity provider | Browser `oidc`, API `Oidc` | One sign-in action opens the API's [OpenID Connect flow](#single-sign-on). Configure any upstream providers at your issuer. There are no direct provider buttons in this mode. |
+| Either self-hosted profile with your own provider registrations | Browser `direct`, API `Providers` | Enable [Microsoft, Google or Apple](#direct-sign-in) individually. Each needs its own registration and matching server configuration. |
+| Managed installation | Use the environment supplied by the operator | The operator selects the API, registrations and approved Google client IDs. The independent Microsoft and Apple switches do not apply. |
+
+Adding Billing to a self-hosted server does not change its sign-in options. A payment provider cannot authenticate a workspace user. The optional operator site has its own registration.
+
 ## Set up a checkout once
 
 1. Choose the server first. With `SelfHosted`, the API supplies access and feature policy without a payment service. With `SelfHostedWithBilling`, configure the product and service credentials on the API. Both support [single sign-on](#single-sign-on) or [direct sign-in](#direct-sign-in). The React client needs only its public settings.
@@ -35,7 +45,9 @@ All browser settings, build arguments and runtime files are public. Keep private
 
 ## Reuse settings across checkouts
 
-Keep the JSON in a separate private location outside this checkout, its public files and any container build context. In the web client's ignored `.env.local`, put only the pointer below. Replace the example with an absolute path, using forward slashes on Windows. Never prefix the pointer with `VITE_`.
+1. Create a separate private settings repository or clone your operator's reviewed revision. For example, keep `site-settings/` beside this checkout, outside the web root and all container build contexts. A local directory also works. The client reads files from disk and never needs Git credentials.
+2. Use `site-settings/web.json` for this client. If you also run Admin, give it a separate `admin.json`. Review the origins and registration for each environment before use. Everything in a selected section can reach the browser.
+3. In the web client's ignored `.env.local`, put only the pointer below. Replace the example with an absolute path, using forward slashes on Windows. Never prefix the pointer with `VITE_`.
 
 ```dotenv
 KANBAN_SETTINGS_FILE=/home/developer/site-settings/web.json
@@ -70,6 +82,8 @@ Replace the example HTTPS origins with your own. Use the normal package commands
 | `corepack yarn dev --mode play-local` | `play-local` | Optional local profile. Add this section first and follow the [Google checks](#google-deployment-checks) if enabled. |
 | `corepack yarn build --mode staging` | `staging` | Staging bundle in `dist/` |
 | `corepack yarn build` | `production` | Release bundle in `dist/` |
+
+To move to another machine, check out the reviewed settings revision and recreate the pointer there. After updating the settings repository, restart the dev server or rebuild. To return to individual settings, remove the pointer from both the shell and local dotenv files.
 
 The shell takes priority over dotenv files when selecting the pointer. A selected section **replaces** all Vite field inputs, including shell overrides. Omitted fields use application defaults unless the host supplies a [runtime value](#how-settings-load). Missing or empty sections, unknown fields, non-string values and conflicting deployment environment names stop startup or compilation. Check the mode spelling and restart Vite after edits. Each build replaces `dist/`. Opening a bundle can contact that environment.
 
