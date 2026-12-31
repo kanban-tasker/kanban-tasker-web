@@ -53,18 +53,13 @@ All browser settings, build arguments and runtime files are public. Keep private
 KANBAN_SETTINGS_FILE=/home/developer/site-settings/web.json
 ```
 
-For example, this installation uses the API's OpenID Connect sign-in in development and on its hosted site.
+Include only the sections you use. This example uses OpenID Connect locally and on one hosted site. You can omit `production` for local development. If you run the standard Compose demo, you can skip the file altogether.
 
 ```json
 {
   "development": {
     "VITE_AUTH_MODE": "oidc",
     "VITE_API_BASE_URL": "http://127.0.0.1:51470"
-  },
-  "staging": {
-    "VITE_AUTH_MODE": "oidc",
-    "VITE_API_BASE_URL": "https://api-staging.example.invalid",
-    "VITE_DEPLOYMENT_ENVIRONMENT": "staging"
   },
   "production": {
     "VITE_AUTH_MODE": "oidc",
@@ -80,10 +75,12 @@ Replace the example HTTPS origins with your own. Use the normal package commands
 | --- | --- | --- |
 | `corepack yarn dev` | `development` | Local Vite server |
 | `corepack yarn dev --mode play-local` | `play-local` | Optional local profile. Add this section first and follow the [Google checks](#google-deployment-checks) if enabled. |
-| `corepack yarn build --mode staging` | `staging` | Staging bundle in `dist/` |
+| `corepack yarn build --mode staging` | `staging` | Optional pre-release site. Add this section with its own HTTPS API origin, registrations and `VITE_DEPLOYMENT_ENVIRONMENT` set to `staging`. |
 | `corepack yarn build` | `production` | Release bundle in `dist/` |
 
 The profile sets the API destination. Vite chooses its own listening address. For the [Compose sandbox](../README.md#develop-against-the-api), keep `--host 127.0.0.1 --port 51472 --strictPort` on the dev command even with a pointer. Plain `corepack yarn dev` normally listens on a different origin. If you change ports, update the allowed web origin and any sign-in redirects that use it.
+
+**Check the selected API before signing in.** In the browser's Network panel find `/api/v1/auth/browser/session`. Its origin should match your API. A clean development server uses `http://127.0.0.1:51470`. A plain static build uses the page origin by default. If you see an unexpected host or HTML instead of JSON, check the runtime script, build mode and [reverse proxy routes](hosting.md#routing-order).
 
 To move to another machine, check out the reviewed settings revision and recreate the pointer there. After updating the settings repository, restart the dev server or rebuild. To return to individual settings, remove the pointer from both the shell and local dotenv files.
 
@@ -181,7 +178,8 @@ The following process values affect tests only. Leave optional flags unset for n
 
 | Input | Default and effect |
 | --- | --- |
-| `CI` | Unset locally. Any nonempty value rejects focused-only browser tests. |
+| `CI` | Unset locally. Any nonempty value rejects focused-only browser tests and blocks a local settings pointer. |
+| `GITHUB_ACTIONS` | Unset locally. A nonempty value also blocks `KANBAN_SETTINGS_FILE`, even if `CI` is unset. |
 | `TZ` | [Vitest](../vitest.config.ts) sets this per date project to `UTC`, `America/New_York`, `Asia/Tokyo`, `America/Santiago` and `Australia/Lord_Howe`. Other projects use the process environment. |
 | `BOARD_LOADING_SCREENSHOT_DIR` | Unset. Directory for optional board loading PNGs. |
 | `BOARD_VIEW_SCREENSHOT_DIR` | Unset. Directory for optional board viewport PNGs. |

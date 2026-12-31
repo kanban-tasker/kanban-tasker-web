@@ -4,13 +4,15 @@ Plan work in Today, Boards, lists and the scheduler. This React and TypeScript c
 
 [First run](#first-run) · [Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Contributing](CONTRIBUTING.md)
 
-![Spring planting board with tasks in Backlog, Ready, In progress and Done](docs/images/boards.png)
+![Spring planting board with garden tasks in Backlog, Ready, In progress and Done](docs/images/boards.png)
 
-_A fictional community garden project on an independent server with Billing disabled._
+[Watch the web demo (20 s, silent MP4)](docs/demos/spring-planting.mp4) · Complete a checklist, save the task, drag it to Done and check Today.
+
+The examples use fictional data in dark mode. Both light and dark modes are supported. [Artwork terms](ARTWORK.md)
 
 ## First run
 
-For a first installation, choose OIDC or your own Microsoft, Google or Apple registrations. The API decides whether Billing is enabled. The [browser setup guide](docs/configuration.md#reuse-settings-across-checkouts) also covers a private settings file you can reuse with the usual development and build commands.
+**For a working local workspace, start with the Docker Compose stack.** It supplies the API, a database and a local OpenID Connect (OIDC) provider. The default demo needs no external account, Billing service, Staging environment or React settings file.
 
 | Goal | Start with |
 | --- | --- |
@@ -33,7 +35,7 @@ The two tests check that an uncertain save never adds a step twice, at phone and
 
 ### Run the local stack
 
-Place the `kanban-tasker` API checkout and `kanban-tasker-web-react` side by side. Use PowerShell 7.4+ and Docker Compose v2 with Linux containers. For a different layout set `BOARDS_WEB_DIR` to this React checkout's absolute path in the shell running Compose. Keep loopback ports 51470–51472 free.
+Place the [Kanban Tasker API checkout](https://github.com/kanban-tasker/kanban-tasker) and `kanban-tasker-web-react` side by side. Use PowerShell 7.4+ and Docker Compose v2 with Linux containers. For a different layout set `$env:BOARDS_WEB_DIR` to this React checkout's absolute path in the PowerShell session running Compose. Keep loopback ports 51470–51472 free. Check `docker compose ls` before starting so you do not reuse another checkout's `boards-sandbox` project.
 
 Run these commands in a **fresh API checkout**. The first command generates private local settings and test identities. Run it once. Keep the generated files and data volumes together.
 
@@ -43,7 +45,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Once [API readiness](http://127.0.0.1:51470/health/ready) returns 200, open [the web app](http://127.0.0.1:51472). Choose **Continue with single sign-on**. Use `owner` and the generated password from the API checkout's ignored `.community/compose/realm.json`. The local identity service runs on port 51471. Use `127.0.0.1` consistently. Switching to `localhost` changes the origin.
+Once [API readiness](http://127.0.0.1:51470/health/ready) returns 200, open [the web app](http://127.0.0.1:51472). Choose **Continue with single sign-on**. The Keycloak page under `127.0.0.1:51471/realms/boards` is the demo identity provider. In the API checkout's ignored `.community/compose/realm.json`, find `owner` under `users` and use that user's `credentials[0].value` as the password. Keep the file private. Use `127.0.0.1` consistently. Switching to `localhost` changes the origin.
 
 Create a board, save a task and reload its page. Check `member` in a second browser profile. That user must have no access to the owner's private board. Confirm the API rejects `denied`. Use `docker compose down` in the API checkout to stop the demo. Resume with `docker compose up -d`. Keep this disposable stack on loopback.
 
@@ -66,7 +68,7 @@ After stopping Vite, `docker compose start web` in the API checkout restores the
 
 ## Settings
 
-For an independent installation select `oidc` for server-managed OpenID Connect or `direct` for individual sign-in buttons. Both work with the `SelfHosted` and `SelfHostedWithBilling` API profiles. Use an ignored `.env.local` for public Vite overrides. The [configuration guide](docs/configuration.md) covers browser inputs, runtime overrides, container arguments, tool settings and the corresponding API requirements.
+For an independent installation select `oidc` for server-managed OpenID Connect or `direct` for individual sign-in buttons. Both work with the `SelfHosted` and `SelfHostedWithBilling` API profiles. The API decides whether Billing is enabled. Use an ignored `.env.local` for public Vite overrides or [link an external configuration file](docs/configuration.md#reuse-settings-across-checkouts). Never submit your deployment settings or local paths with a contribution. See [all browser inputs](docs/configuration.md#browser-inputs).
 
 ### Optional direct sign-in
 
@@ -102,7 +104,7 @@ The [MIT license](LICENSE.txt) covers original code and neutral sample artwork. 
 
 ## Project guides
 
-[Architecture](docs/architecture.md) · [Development and tests](docs/development.md) · [Settings and sign-in](docs/configuration.md) · [Hosting and troubleshooting](docs/hosting.md) · [Android App Links](examples/android-app-links/README.md)
+[Architecture](docs/architecture.md) · [Development and tests](docs/development.md) · [Settings and sign-in](docs/configuration.md) · [Hosting and troubleshooting](docs/hosting.md) · [Android App Links](examples/android-app-links/README.md) · [Release versions](docs/releases.md)
 
 [Compatibility and upgrades](COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md) · [Getting help](SUPPORT.md) · [Private reporting](SECURITY.md) · [Changes](CHANGELOG.md)
 
