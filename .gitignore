@@ -19,3 +19,7 @@ public/env-config.js
 *.har
 *.dump
 *.bak
+
+# Regenerate these from the release checkout.
+/release-inventory/
+/yarn-info.ndjson
