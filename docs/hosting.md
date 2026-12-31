@@ -43,7 +43,7 @@ Open [the client](http://127.0.0.1:51472). Stop the foreground container with Ct
 
 Run `node community/check-site.ts` from another terminal to verify the local container. Browser navigation and `/auth/callback` should load the app. API, server sign-in and mobile callback requests should receive an uncached 404. The example access log omits query strings and referrers.
 
-For individual provider buttons pass `--build-arg BOARDS_SIGN_IN_MODE=direct` plus the selected [provider flags and public values](configuration.md#browser-inputs). The default is `oidc`. Use the API checkout's `compose.providers.yaml` example for a separate loopback test. A running container retains its build values.
+For individual provider buttons pass `--build-arg BOARDS_SIGN_IN_MODE=direct` plus the selected [provider flags and public values](configuration.md#browser-inputs). The default is `oidc`. Use the API checkout's `compose/providers.yaml` example for a separate loopback test. A running container retains its build values.
 
 ## Verify a release
 
