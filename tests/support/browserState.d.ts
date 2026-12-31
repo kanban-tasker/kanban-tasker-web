@@ -90,6 +90,8 @@ declare global {
     scheduleOpened: TaskDto[];
     scheduleDrafts: TaskDto[];
     checklistSave: {
+      completionReads: number[][];
+      retryMutations: string[];
       failSecond: boolean;
       unknown: boolean;
       tasks: number[];

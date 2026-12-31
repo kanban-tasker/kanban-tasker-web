@@ -1,5 +1,34 @@
 import assert from 'node:assert/strict';
-import { expect, test, type Route } from '../../support/playwright';
+import { expect, test, type Route, type BrowserContext, type Page } from '../../support/playwright';
+import type { ViteDevServer } from 'vite';
+
+async function openDrawer({ context, page, vite, origin }: {
+  context: BrowserContext;
+  page: Page;
+  vite: ViteDevServer;
+  origin: string;
+}, width: number, query = '') {
+  const html = await vite.transformIndexHtml(
+    '/',
+    '<!doctype html><html><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="root"></div><script type="module" src="/tests/fixtures/taskChecklistSave.tsx"></script></body></html>',
+  );
+
+  await page.setViewportSize({ width, height: 900 });
+
+  await context.route('**/*', (route: Route) =>
+    new URL(route.request().url()).origin !== origin
+      ? route.abort()
+      : route.request().resourceType() === 'document'
+        ? route.fulfill({ body: html, contentType: 'text/html' })
+        : route.continue(),
+  );
+
+  const errors: string[] = [];
+
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(origin + query, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  return errors;
+}
 
 for (const width of [390, 1280]) {
   test(`Task drawer preserves acknowledged writes and never repeats an uncertain append (${width})`, async ({
@@ -10,25 +39,7 @@ for (const width of [390, 1280]) {
   }) => {
     test.setTimeout(90_000);
 
-    const html = await vite.transformIndexHtml(
-      '/',
-      '<!doctype html><html><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="root"></div><script type="module" src="/tests/fixtures/taskChecklistSave.tsx"></script></body></html>',
-    );
-
-    await page.setViewportSize({ width, height: 900 });
-
-    await context.route('**/*', (route: Route) =>
-      new URL(route.request().url()).origin !== origin
-        ? route.abort()
-        : route.request().resourceType() === 'document'
-          ? route.fulfill({ body: html, contentType: 'text/html' })
-          : route.continue(),
-    );
-
-    const errors: string[] = [];
-
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    const errors = await openDrawer({ context, page, vite, origin }, width);
 
     const newStep = page.getByRole('textbox', { name: 'New step', exact: true });
     const title = page.getByRole('textbox', { name: 'Title', exact: true });
@@ -132,4 +143,45 @@ for (const width of [390, 1280]) {
     assert.equal(await page.evaluate(() => window.checklistSave.tasks.length), 1);
     assert.deepEqual(errors, []);
   });
+
+  for (const outcome of ['committed', 'uncommitted', 'change-workspace']) {
+    test(`New task handles a lost completion (${outcome}, ${width})`, async ({
+      context,
+      page,
+      vite,
+      origin,
+    }) => {
+      test.setTimeout(90_000);
+
+      const errors = await openDrawer({ context, page, vite, origin }, width, '/?lost-completion&' + outcome);
+
+      const newStep = page.getByRole('textbox', { name: 'New step', exact: true });
+      await newStep.fill('Keep receipt');
+      await newStep.press('Enter');
+      const checkbox = page.getByRole('checkbox', { name: 'Complete step: Keep receipt' });
+      await checkbox.check();
+      await page.locator('.task-editor-save-action').click();
+      if (outcome === 'change-workspace') {
+        await page.waitForFunction(() => window.checklistSave.failures === 1);
+        await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+        await expect(checkbox).toHaveCount(0);
+        await expect(page.getByText('Lost completion response', { exact: true })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Retry unsaved steps' })).toHaveCount(0);
+        expect(errors).toEqual([]);
+        return;
+      }
+      await expect(page.getByText('Lost completion response', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Retry unsaved steps' }).click();
+
+      const result = await page.evaluate(() => window.checklistSave);
+      expect(result.retryMutations).toEqual([]);
+      expect(result.completionReads).toEqual([[7, 3, 10]]);
+      expect(result.tasks).toEqual([0]);
+      expect(result.appends).toEqual(['Keep receipt']);
+      expect(result.updates).toHaveLength(1);
+      await expect(checkbox).toBeChecked({ checked: outcome === 'committed' });
+      await expect(page.getByRole('button', { name: 'Retry unsaved steps' })).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
 }

@@ -12,6 +12,15 @@ type ContinuationState = {
   retryAt?: number;
 };
 
+async function requestMore(more: () => unknown) {
+  try {
+    return await more();
+  } catch {
+    // The page owner reports read errors. Consume this input without replaying it.
+    return true;
+  }
+}
+
 /** Continue only on a downward user gesture, so a visible short list never drains an account. */
 export function ScrollContinuation({ state, label, more, disabled = false, horizontal = false, reverse = false, silentLoading = false }: {
   state: ContinuationState | null | undefined;
@@ -59,15 +68,8 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
       pending = true;
       const admittedEpoch = inputEpoch;
       if (touchActive) touchConsumed = true;
-      let admitted: unknown;
-      try {
-        admitted = await current.more();
-      } catch {
-        // The page owner reports the read error. Consume this gesture to avoid replay.
-        admitted = true;
-      } finally {
-        pending = false;
-      }
+      const admitted = await requestMore(current.more);
+      pending = false;
       // Only explicit false (e.g. no visible bookmark yet) keeps this gesture armed.
       if (admitted !== false && inputEpoch === admittedEpoch) setArm(null);
     };
@@ -155,10 +157,10 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
   if (!state || (!(state.hasMore ?? state.nextCursor) && !state.loading && !state.error && !state.refreshRequired)) return null;
   return <Box ref={sentinel} data-scroll-continuation={label} aria-busy={Boolean(state.loading)} sx={{ minHeight: '1px', minWidth: '1px', position: 'relative', flexShrink: 0 }}>
     {state.loading && !silentLoading && <Typography role="status" variant="body2" color="text.secondary">Loading {label}…</Typography>}
-    {(state.error || state.refreshRequired) && <Button disabled={state.loading || disabled || coolingDown} onClick={() => void more()}>
+    {(state.error || state.refreshRequired) && <Button disabled={state.loading || disabled || coolingDown} onClick={() => void requestMore(more)}>
       {coolingDown ? 'Waiting before retry' : state.refreshRequired ? `Refresh ${label}` : `Retry ${label}`}
     </Button>}
-    {available && <Button onClick={() => { if (!state.loading) void more(); }} aria-disabled={Boolean(state.loading)} sx={{
+    {available && <Button onClick={() => { if (!state.loading) void requestMore(more); }} aria-disabled={Boolean(state.loading)} sx={{
       position: 'absolute', minWidth: 0, width: '1px', height: '1px', padding: 0, overflow: 'hidden', clipPath: 'inset(50%)',
       '&:focus-visible': { position: 'static', width: 'auto', height: 'auto', padding: '6px 8px', clipPath: 'none' },
     }}>Continue loading {label}</Button>}

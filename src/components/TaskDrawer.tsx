@@ -56,6 +56,13 @@ const reminderOptions = [
 
 type StepMutation = { kind: 'completion' } | { kind: 'title'; expectedTitle: string };
 
+function createStepEdits() {
+  return {
+    titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Set<number>(),
+    previous: new Map<number, TaskStepDto>(), failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>(),
+  };
+}
+
 type TaskDrawerProps = {
   api?: KanbanApi;
   workspaceId?: number;
@@ -315,10 +322,18 @@ export function TaskDrawer({
   const [stepLocalError, setStepLocalError] = useState('');
   const [uncertainSteps, setUncertainSteps] = useState<TaskStepDto[]>([]);
   const [uncertainTask, setUncertainTask] = useState(false);
-  const acceptedTaskId = useRef<number | undefined>(undefined);
-  const stepScope = useMemo(() => ({}), [api, workspaceId, task?.id, open]);
-  const stepEdits = useMemo(() => ({ titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Set<number>(), previous: new Map<number, TaskStepDto>(),
-    failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>() }), [stepScope]);
+  const acceptedTask = useRef<{
+    id: number; api: typeof api; workspaceId: typeof workspaceId; edits: ReturnType<typeof createStepEdits>;
+  } | null>(null);
+  const stepScope = useMemo(() => {
+    // A create receipt can arrive before step writes settle. Keep their mutation
+    // type and uncertain outcome only for that draft's transition to its saved ID.
+    const saved = acceptedTask.current;
+    const edits = saved && open && saved.id === task?.id && saved.api === api && saved.workspaceId === workspaceId
+      ? saved.edits : createStepEdits();
+    return { edits };
+  }, [api, workspaceId, task?.id, open]);
+  const stepEdits = stepScope.edits;
   const stepOwner = useRef(stepScope);
   stepOwner.current = stepScope;
   const acceptedStepScope = useRef(stepScope);
@@ -423,10 +438,9 @@ export function TaskDrawer({
 
   useEffect(() => {
     acceptedStepScope.current = stepScope;
-    if (acceptedTaskId.current === task?.id && open) {
-      acceptedTaskId.current = undefined;
-      return;
-    }
+    const saved = acceptedTask.current;
+    acceptedTask.current = null;
+    if (saved?.edits === stepScope.edits) return;
     editedSteps.current.clear();
     setStepDrafts(steps);
     setNewStepTitle('');
@@ -507,12 +521,18 @@ export function TaskDrawer({
       },
       stepDrafts.filter((step) => step.id === 0),
       {
-        saveFailed: error => setSaveLocalError(error instanceof Error ? error.message : 'The task was not saved. Your draft is retained.'),
+        saveFailed: error => {
+          if (stepOwner.current.edits !== stepEdits) return;
+          setSaveLocalError(error instanceof Error ? error.message : 'The task was not saved. Your draft is retained.');
+        },
         taskSaved: saved => {
-          if (draft.id !== saved.id) acceptedTaskId.current = saved.id;
+          if (stepOwner.current.edits !== stepEdits) return;
+          if (draft.id === 0 && saved.id > 0)
+            acceptedTask.current = { id: saved.id, api, workspaceId, edits: stepEdits };
           setDraft(saved);
         },
         stepSaved: (original, saved, needsUpdate) => {
+          if (stepOwner.current.edits !== stepEdits) return;
           if (needsUpdate) {
             editedSteps.current.set(saved.id, saved);
             stepEdits.failed.set(saved.id, { kind: 'completion' });
@@ -527,10 +547,12 @@ export function TaskDrawer({
           setStepDrafts(current => current.map(item => item === original || item.id === saved.id ? saved : item));
         },
         stepCompletionFailed: (step, error) => {
+          if (stepOwner.current.edits !== stepEdits) return;
           rejectStepMutation(step, { kind: 'completion' }, error);
           setStepLocalError(error instanceof Error ? error.message : 'The completion change could not be confirmed.');
         },
         uncertain: step => {
+          if (stepOwner.current.edits !== stepEdits) return;
           if (step) setUncertainSteps(current => [...current, step]);
           else setUncertainTask(true);
           setStepLocalError(step
