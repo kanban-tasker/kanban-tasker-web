@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { join, relative } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openSmokeFixture } from '../../scripts/smoke-fixture.mts';
 
 let root: string;
@@ -11,8 +11,46 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'kanban-smoke-'));
   fixture = join(root, 'custom fixture');
   mkdirSync(fixture);
+  vi.stubEnv('KANBAN_SMOKE_FIXTURE_DIR', fixture);
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
+
+it('selects a trusted directory before looking up any fixture files', () => {
+  writeFileSync(join(fixture, 'realm.json'), '{"realm":"boards","users":[]}');
+  const other = join(root, 'another valid fixture');
+  mkdirSync(other);
+  writeFileSync(join(other, 'realm.json'), '{"realm":"boards","users":[]}');
+  expect(() => openSmokeFixture(other)).toThrow(/not a trusted fixture/);
+  expect(() => openSmokeFixture(relative(process.cwd(), other))).toThrow(/not a trusted fixture/);
+  expect(() => openSmokeFixture(join(fixture, 'missing'))).toThrow(/not a trusted fixture/);
+  expect(openSmokeFixture().realm.users).toEqual([]);
+  expect(openSmokeFixture(fixture).realm.users).toEqual([]);
+  vi.stubEnv('KANBAN_SMOKE_FIXTURE_DIR', undefined);
+  expect(() => openSmokeFixture(fixture)).toThrow(/not a trusted fixture/);
+  vi.stubEnv('KANBAN_SMOKE_FIXTURE_DIR', '../custom');
+  expect(() => openSmokeFixture(fixture)).toThrow(/absolute/);
+});
+
+it('rejects multiple names for the same input file', () => {
+  const outside = join(root, 'other.json');
+  writeFileSync(outside, '{"realm":"boards","users":[]}');
+  linkSync(outside, join(fixture, 'realm.json'));
+  expect(() => openSmokeFixture(fixture)).toThrow(/Expected a regular realm\.json/);
+});
+
+it.each(['local', 'native'])('keeps malformed %s realm content out of errors', name => {
+  for (const content of ['PRIVATE-FIXTURE bad json', '{"realm":"PRIVATE-FIXTURE","users":[]}']) {
+    writeFileSync(join(fixture, 'realm.json'), content);
+    const result = spawnSync(process.execPath, [`scripts/${name}-smoke.mts`, fixture],
+      { encoding: 'utf8' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Invalid smoke fixture');
+    expect(result.stdout + result.stderr).not.toContain('PRIVATE-FIXTURE');
+  }
+});
 
 it.each(['local', 'native'])('rejects a redirected %s fixture before starting a browser', (name) => {
   const outside = join(root, 'other.json');
@@ -25,6 +63,7 @@ it.each(['local', 'native'])('rejects a redirected %s fixture before starting a 
 it('permits a linked custom fixture directory and replaces an export without following links', () => {
   const alias = join(root, 'fixture alias');
   symlinkSync(fixture, alias, 'junction');
+  vi.stubEnv('KANBAN_SMOKE_FIXTURE_DIR', alias);
   writeFileSync(join(fixture, 'realm.json'), '\uFEFF{"realm":"boards","users":[]}');
   const outside = join(root, 'other.zip');
   writeFileSync(outside, 'preserve');

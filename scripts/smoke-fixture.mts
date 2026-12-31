@@ -1,15 +1,54 @@
 import { strict as assert } from 'node:assert'
-import { lstatSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import {
+  closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync,
+  realpathSync, renameSync, rmSync, writeFileSync,
+} from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 
-// The caller chooses the installation (often a sibling checkout or a symlink).
-// Only use its own fixture files, never a redirected realm or archive target.
-export function openSmokeFixture(directory?: string) {
-  const root = realpathSync(directory || '../kanban-tasker/.community')
+const sibling = resolve(import.meta.dirname, '../../kanban-tasker/.community')
+
+// A CLI argument can select a trusted directory, never introduce a new one.
+// Compare paths lexically before any filesystem access, including realpath.
+function fixtureDirectory(directory?: string) {
+  const custom = process.env.KANBAN_SMOKE_FIXTURE_DIR
+  if (custom && !isAbsolute(custom)) throw new Error('KANBAN_SMOKE_FIXTURE_DIR must be absolute.')
+  const trusted = custom ? [resolve(custom)] : [sibling, join(sibling, 'compose')]
+  if (!directory) return trusted[0]
+  const requested = resolve(directory)
+  for (const root of trusted) {
+    if (relative(root, requested) === '') return root
+  }
+  throw new Error('This is not a trusted fixture directory. Check the disposable integration instructions.')
+}
+
+function readRealm(root: string) {
   const input = join(root, 'realm.json')
-  assert.ok(lstatSync(input).isFile(), 'Expected a regular realm.json in the fixture directory')
-  const realm = JSON.parse(readFileSync(input, 'utf8').replace(/^\uFEFF/, ''))
-  assert.equal(realm.realm, 'boards')
+  const expected = lstatSync(input, { bigint: true })
+  const invalidFile = 'Expected a regular realm.json with a single link in the fixture directory.'
+  assert.ok(expected.isFile() && expected.nlink === 1n, invalidFile)
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  const fd = openSync(input, flags)
+  try {
+    const actual = fstatSync(fd, { bigint: true })
+    assert.ok(actual.isFile() && actual.nlink === 1n &&
+      actual.dev === expected.dev && actual.ino === expected.ino, invalidFile)
+    return readFileSync(fd, 'utf8')
+  } finally {
+    closeSync(fd)
+  }
+}
+
+export function openSmokeFixture(directory?: string) {
+  const root = realpathSync(fixtureDirectory(directory))
+  const text = readRealm(root)
+  let realm
+  try {
+    realm = JSON.parse(text.replace(/^\uFEFF/, ''))
+  } catch {
+    // JSON parser diagnostics can include private credential text.
+    throw new Error('Invalid smoke fixture JSON.')
+  }
+  assert.ok(realm?.realm === 'boards' && Array.isArray(realm.users), 'Invalid smoke fixture realm.')
 
   function saveExport(bytes: Uint8Array) {
     const temp = mkdtempSync(join(root, '.smoke-'))
