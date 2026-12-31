@@ -10,7 +10,7 @@ concurrency:
 jobs:
   verify:
     if: >-
-      github.repository == 'kanban-tasker/kanban-tasker-web-react' && github.repository_id == '1517100143' &&
+      github.repository == 'kanban-tasker/kanban-tasker-web' && github.repository_id == '1517100143' &&
       github.event.repository.visibility == 'public' && !github.event.repository.fork &&
       github.event.pull_request.merged && github.base_ref == 'main' &&
       github.event.pull_request.head.repo.id == github.event.repository.id &&
