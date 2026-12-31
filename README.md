@@ -10,6 +10,8 @@ _A fictional community garden project on an independent server with Billing disa
 
 ## First run
 
+For a first installation, choose OIDC or your own Microsoft, Google or Apple registrations. The API decides whether Billing is enabled. The [browser setup guide](docs/configuration.md#reuse-settings-across-checkouts) also covers a private settings file you can reuse with the usual development and build commands.
+
 | Goal | Start with |
 | --- | --- |
 | Try the UI without an API or sign-in credentials | [Run a browser test](#try-the-client-without-an-api) with fictional records. |
