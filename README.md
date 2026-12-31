@@ -8,7 +8,7 @@ Plan work in Today, Boards, lists and the scheduler. This React and TypeScript c
 
 [Plan a planting day on the web (40 s, silent MP4)](docs/demos/planting-day.mp4) · Create a high-priority, all-day task with two steps. Finish sorting the seeds, drag that card to Done and find the new task in Today.
 
-The examples use fictional data in dark mode. Both light and dark modes are supported. [Artwork terms](ARTWORK.md)
+The examples use fictional data in dark mode. Both light and dark modes are supported.
 
 ## First run
 
