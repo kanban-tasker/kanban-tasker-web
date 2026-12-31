@@ -75,7 +75,7 @@ With `--static` Playwright supplies an API driver to its test page for writes. T
 
 ### Direct provider buttons
 
-With the API checkout's `compose.providers.yaml` example running on loopback, pass only enabled names to [the direct script](../scripts/direct-smoke.mts).
+With the API checkout's `compose/providers.yaml` example running on loopback, pass only enabled names to [the direct script](../scripts/direct-smoke.mts).
 
 ```sh
 node --experimental-strip-types scripts/direct-smoke.mts microsoft google apple
