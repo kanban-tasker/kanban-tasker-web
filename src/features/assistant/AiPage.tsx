@@ -1179,7 +1179,7 @@ export function AiPage({
           </div>
 
           <div aria-label="Kora conversation" className="ai-chat-log" ref={chatLogRef} role="region" tabIndex={messages.length ? 0 : undefined}>
-            {selectedConversation && selectedWorkspaceId && <PendingConversationActions key={`${selectedWorkspaceId}:${selectedConversation.id}`}
+            {selectedConversation && selectedWorkspaceId > 0 && <PendingConversationActions key={`${selectedWorkspaceId}:${selectedConversation.id}`}
               api={api} workspaceId={selectedWorkspaceId} conversationId={selectedConversation.id} disabled={isBusy || isConversationLoading || exchangeRecovery.busy}
               onApplied={async action => {
                 if (isActivityAction(action)) notifyTaskActivityChanged(getActionTaskId(action));
@@ -1639,7 +1639,7 @@ function formatNumber(value: number) {
 }
 
 function formatWeight(value: number) {
-  return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(2).replace(/(?:\.00|0)$/, '');
 }
 
 function creditBalanceLabel(remaining: number) {

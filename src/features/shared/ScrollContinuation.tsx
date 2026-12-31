@@ -44,7 +44,7 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
     let touchStart = 0;
     let touchActive = false;
     let touchConsumed = false;
-    const continueAtEnd = () => {
+    const continueAtEnd = async () => {
       const current = latest.current;
       if (!arm || pending || current.disabled || current.state?.loading || current.state?.error || current.state?.refreshRequired
         || !(current.state?.hasMore ?? current.state?.nextCursor)) return;
@@ -59,19 +59,17 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
       pending = true;
       const admittedEpoch = inputEpoch;
       if (touchActive) touchConsumed = true;
-      Promise.resolve(current.more())
-        .catch(() => undefined)
-        .then(admitted => {
-          // A virtualized full window can briefly have no real visible bookmark.
-          // Keep that deliberate input for its next scroll observation, not a retry
-          // loop. Legacy callbacks consume on invocation; only explicit false declines.
-          if (admitted !== false && inputEpoch === admittedEpoch) {
-            setArm(null);
-          }
-        })
-        .finally(() => {
-          pending = false;
-        });
+      let admitted: unknown;
+      try {
+        admitted = await current.more();
+      } catch {
+        // The page owner reports the read error. Consume this gesture to avoid replay.
+        admitted = true;
+      } finally {
+        pending = false;
+      }
+      // Only explicit false (e.g. no visible bookmark yet) keeps this gesture armed.
+      if (admitted !== false && inputEpoch === admittedEpoch) setArm(null);
     };
     let previousTop = horizontal ? container?.scrollLeft ?? window.scrollX : container?.scrollTop ?? window.scrollY;
     const extent = () => horizontal ? container?.scrollWidth ?? document.documentElement.scrollWidth
@@ -83,7 +81,7 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
       const matchingMotion = reverse ? top < previousTop : top > previousTop;
       // Virtual row measurement can shrink the extent and clamp the position
       // against the user's requested direction while bringing the edge in range.
-      if (matchingMotion || (arm === 'gesture' && currentExtent < previousExtent)) continueAtEnd();
+      if (matchingMotion || (arm === 'gesture' && currentExtent < previousExtent)) void continueAtEnd();
       previousTop = top;
       previousExtent = currentExtent;
     };
@@ -92,7 +90,7 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
       const delta = horizontal ? horizontalWheelDelta(gesture, target) : gesture.deltaY;
       if (!delta) return;
       setArm((reverse ? delta < 0 : delta > 0) ? 'gesture' : null);
-      if (arm) continueAtEnd();
+      if (arm) void continueAtEnd();
     };
     const key = (event: Event) => {
       const keyboard = event as KeyboardEvent;
@@ -107,7 +105,7 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
       if (oppositeKeys.includes(keyboard.key)) setArm(null);
       else if (keys.includes(keyboard.key)) {
         setArm('gesture');
-        continueAtEnd();
+        void continueAtEnd();
       }
     };
     const pointer = (event: Event) => {
@@ -132,7 +130,7 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
         touchStart = coordinate;
         if (!touchConsumed && moved) {
           setArm(matchingMotion ? 'gesture' : null);
-          if (arm) continueAtEnd();
+          if (arm) void continueAtEnd();
         }
       }
     };

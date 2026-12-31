@@ -237,11 +237,10 @@ export default function App() {
 
     let exchange = appleAuthCodeExchanges.get(code);
     if (!exchange) {
-      exchange = browserSessionController.exchangeAppleCode(code);
-      appleAuthCodeExchanges.set(code, exchange);
-      exchange.finally(() => {
+      exchange = browserSessionController.exchangeAppleCode(code).finally(() => {
         window.setTimeout(() => appleAuthCodeExchanges.delete(code), 30_000);
       });
+      appleAuthCodeExchanges.set(code, exchange);
     }
 
     let isActive = true;
@@ -2519,14 +2518,14 @@ function pathFromPage(page: Page) {
 function isKnownPagePath(pathName: string) {
   if (pathName === '/mcp/connect') return true;
 
-  const trimmedPath = pathName.replace(/\/+$/, '');
-  if (!trimmedPath || trimmedPath === '/') {
+  const relativePath = pathName.replace(/^\/+/, '');
+  if (!relativePath) {
     return true;
   }
 
-  const segment = trimmedPath.replace(/^\/+/, '').split('/')[0]?.toLowerCase();
+  const segment = relativePath.split('/', 1)[0]?.toLowerCase();
   if (segment === 'auth') {
-    return trimmedPath.replace(/^\/+/, '').toLowerCase().startsWith('auth/callback');
+    return relativePath.toLowerCase().startsWith('auth/callback');
   }
 
   return segment === 'boards' ||

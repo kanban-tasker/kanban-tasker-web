@@ -615,10 +615,10 @@ export function TaskDrawer({
     }
   };
 
-  const persistStep = async (step: TaskStepDto,
-    mutation: StepMutation = {
+  const persistStep = async (step: TaskStepDto, requestedMutation?: StepMutation) => {
+    const mutation: StepMutation = requestedMutation ?? {
       kind: 'title', expectedTitle: stepEdits.titles.get(step.id) ?? step.title,
-    }) => {
+    };
     const owner = stepScope;
     if (stepOwner.current !== owner || stepWritesDisabled || stepEdits.pending.has(step.id)) return;
     stepEdits.pending.add(step.id);

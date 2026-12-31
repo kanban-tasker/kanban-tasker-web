@@ -2276,7 +2276,7 @@ function overviewRetryDelay(header: string | null): number | undefined {
 }
 
 function parseReadRetryAfter(value: string | null): number {
-  const delay = value && /^\d+$/.test(value) ? Number(value) * 1000 : value ? Date.parse(value) - Date.now() : NaN;
+  const delay = value && /^\d+$/.test(value) ? Number(value) * 1000 : value ? Date.parse(value) - Date.now() : Number.NaN;
   return Number.isFinite(delay) ? Math.min(8_640_000_000_000_000 - Date.now(), Math.max(1000, delay)) : 60_000;
 }
 

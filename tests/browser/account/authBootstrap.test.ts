@@ -65,6 +65,8 @@ for (const mode of ['ordinary', 'code', 'error', 'history-unavailable', 'apple-r
       });
 
       const page = await context.newPage();
+      const pageErrors: string[] = [];
+      page.on('pageerror', error => pageErrors.push(error.message));
       page.on('console', message => {
         if (message.type() === 'warning' && message.text().startsWith('Kanban Tasker sign-in')) {
           warnings.push(Promise.all(message.args().map(argument => argument.jsonValue())));
@@ -79,6 +81,7 @@ for (const mode of ['ordinary', 'code', 'error', 'history-unavailable', 'apple-r
       await page.goto(origin + target);
 
       if (mode === 'ordinary' || mode === 'apple-return') {
+        if (mode === 'apple-return') await expect(page).toHaveURL(origin + '/');
         await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
         expect(warnings).toEqual([]);
         expect(exchanges).toEqual(mode === 'apple-return'
@@ -114,6 +117,7 @@ for (const mode of ['ordinary', 'code', 'error', 'history-unavailable', 'apple-r
       }
 
       expect(externalRequests).toEqual([]);
+      expect(pageErrors).toEqual([]);
     } finally {
       await context.close();
     }

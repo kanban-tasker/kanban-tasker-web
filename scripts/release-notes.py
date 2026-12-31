@@ -62,8 +62,8 @@ def notes(role, previous, current):
 
 
 def git(repo, *args):
-    return subprocess.check_output(["git", "--no-replace-objects", "-C", str(repo), *args],
-                                   text=True, encoding="utf-8").strip()
+    return subprocess.check_output(["git", "--no-replace-objects", *args],
+                                   cwd=repo, text=True, encoding="utf-8").strip()
 
 
 def at(repo, sha):

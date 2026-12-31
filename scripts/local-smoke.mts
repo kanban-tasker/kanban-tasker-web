@@ -1,11 +1,9 @@
 import { chromium } from '@playwright/test'
 import { strict as assert } from 'node:assert'
-import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { openSmokeFixture } from './smoke-fixture.mts'
 
-const root = resolve(process.argv[2] || '../kanban-tasker/.community')
-const realm = JSON.parse(readFileSync(resolve(root, 'realm.json'), 'utf8').replace(/^\uFEFF/, ''))
-assert.equal(realm.realm, 'boards')
+const { realm, saveExport } = openSmokeFixture(process.argv[2])
 const web = 'http://127.0.0.1:51472'
 const api = 'http://127.0.0.1:51470'
 const browser = await chromium.launch()
@@ -123,7 +121,7 @@ try {
     return { bytes, workspaceId: w }
   },{api,capped,demo})
   assert.deepEqual(result.bytes.slice(0,4),[80,75,3,4])
-  writeFileSync(resolve(root,'smoke.zip'),Buffer.from(result.bytes))
+  saveExport(Buffer.from(result.bytes))
   await page.reload()
   await page.getByText('Today',{exact:true}).first().waitFor()
   await page.goto(web+'/account')

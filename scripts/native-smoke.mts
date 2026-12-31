@@ -1,14 +1,9 @@
 import { randomBytes, createHash } from 'node:crypto'
 import { chromium } from '@playwright/test'
 import { strict as assert } from 'node:assert'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { openSmokeFixture } from './smoke-fixture.mts'
 
-const root = resolve(process.argv[2] || '../kanban-tasker/.community')
-const realm = JSON.parse(
-  readFileSync(resolve(root, 'realm.json'), 'utf8').replace(/^\uFEFF/, ''),
-)
-assert.equal(realm.realm, 'boards')
+const { realm } = openSmokeFixture(process.argv[2])
 const web = 'http://127.0.0.1:51472'
 const api = 'http://127.0.0.1:51470'
 const browser = await chromium.launch()
