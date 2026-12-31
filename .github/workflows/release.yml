@@ -55,12 +55,53 @@ jobs:
           echo "tag=v$stable" >> "$GITHUB_OUTPUT"
           echo "notes=$(base64 -w0 "$RUNNER_TEMP/notes.md")" >> "$GITHUB_OUTPUT"
 
-  release:
+  inventory:
     needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Read the immutable workspace graph without lifecycle builds
+        run: |
+          corepack yarn install --immutable --mode=skip-build
+          corepack yarn info --all --recursive --json --manifest > yarn-info.ndjson
+      - name: Generate CycloneDX inventories for the verified merge
+        shell: bash
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+        run: python -I scripts/release-sbom.py "$TAG" "$MERGE"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: inventory-${{ github.run_attempt }}
+          path: release-inventory/*.cdx.json
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [verify, inventory]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.inventory.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: inventory
       - name: Publish the verified stable merge
         env:
           GH_TOKEN: ${{ github.token }}
@@ -75,6 +116,18 @@ jobs:
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$MERGE"
           echo "$NOTES" | base64 -d > "$RUNNER_TEMP/notes.md"
           test -s "$RUNNER_TEMP/notes.md"
+          # The write job treats files strictly as data and never checks out the source.
+          files=(inventory/kanban-tasker-web.cdx.json)
+          for file in "${files[@]}"; do
+            test -f "$file" && test ! -L "$file" || exit 1
+            jq -se --arg tag "$TAG" --arg sha "$MERGE" '
+              length == 1 and (.[0] |
+                .bomFormat == "CycloneDX" and .specVersion == "1.6"
+                and (.components | type == "array" and length > 0)
+                and (.metadata.component.properties |
+                  any(.name == "release:tag" and .value == $tag) and
+                  any(.name == "release:commit" and .value == $sha)))' "$file" >/dev/null
+          done
           if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
             gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$MERGE" --silent
           fi
@@ -83,11 +136,151 @@ jobs:
           }
           check_tag
           if ! gh release view "$TAG" --json tagName >/dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes "${files[@]}"
           fi
           check_tag
           gh release view "$TAG" --json tagName,isDraft,isPrerelease,body |
             jq -e --arg tag "$TAG" --rawfile notes "$RUNNER_TEMP/notes.md" '.tagName == $tag and (.isDraft or .isPrerelease | not) and (.body | gsub("\r";"") | contains($notes | rtrimstr("\n")))' >/dev/null
+          # A retry can add missing assets but must never replace an existing file.
+          for file in "${files[@]}"; do
+            asset=${file##*/}
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            remote_digest() {
+              gh api "repos/$GH_REPO/releases/tags/$TAG" |
+                jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest'
+            }
+            current=$(remote_digest)
+            if [[ -z "$current" ]]; then
+              gh release upload "$TAG" "$file"
+              current=$(remote_digest)
+            fi
+            test "$current" = "$digest" || { echo "Review asset mismatch for $asset" >&2; exit 1; }
+          done
+
+  build-image:
+    needs: [verify, release]
+    if: >-
+      vars.PUBLISH_CONTAINERS == 'true' &&
+      github.repository == 'kanban-tasker/kanban-tasker-web' && github.repository_id == '1517100143' &&
+      github.event.repository.visibility == 'public' && !github.event.repository.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      image: ${{ steps.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - name: Build the independent Linux image and test it without registry credentials
+        id: build
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MERGE"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          docker build --provenance=false --platform linux/amd64 --file community/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/kanban-tasker/kanban-tasker-web" \
+            --label "org.opencontainers.image.revision=$MERGE" \
+            --label "org.opencontainers.image.version=${TAG#v}" \
+            --tag inventory-test:local .
+          id=$(docker image inspect --format '{{.Id}}' inventory-test:local)
+          [[ "$id" =~ ^sha256:[a-f0-9]{64}$ ]]
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$id")" = linux/amd64
+          user=$(docker image inspect --format '{{.Config.User}}' "$id")
+          [[ -n "$user" && "$user" != root && "$user" != 0 ]]
+          cid=$(docker run -d --network none "$id")
+          trap 'docker rm -f "$cid" >/dev/null' EXIT
+          for i in {1..20}; do
+            if docker exec "$cid" wget -qO /dev/null http://127.0.0.1:8080/; then break; fi
+            sleep 1
+          done
+          docker exec "$cid" sh -ec '
+            cd /usr/share/nginx/html
+            for p in / /boards/items/1; do
+              wget -qO- "http://127.0.0.1:8080$p" | cmp - index.html
+            done
+            wget -S -O /dev/null http://127.0.0.1:8080/api/health 2>&1 | grep "HTTP/1.1 404"'
+          docker exec "$cid" cat /usr/share/nginx/html/ARTWORK.md | cmp - ARTWORK.md
+          docker save --output "$RUNNER_TEMP/independent.tar" "$id"
+          echo "image=$id" >> "$GITHUB_OUTPUT"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: image-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/independent.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-image:
+    needs: [verify, release, build-image]
+    if: >-
+      vars.PUBLISH_CONTAINERS == 'true' &&
+      github.repository == 'kanban-tasker/kanban-tasker-web' && github.repository_id == '1517100143' &&
+      github.event.repository.visibility == 'public' && !github.event.repository.fork
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build-image.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: image
+      - name: Verify the published tag and image without executing it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+          ID: ${{ needs.build-image.outputs.image }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$ID" =~ ^sha256:[a-f0-9]{64}$ ]]
+          test "$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)" = "$MERGE"
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName |
+            jq -e --arg tag "$TAG" '.tagName == $tag and (.isDraft or .isPrerelease | not)' >/dev/null
+          docker load --input image/independent.tar
+          docker image inspect "$ID" | jq -e --arg sha "$MERGE" --arg version "${TAG#v}" '
+            .[0] | .Os == "linux" and .Architecture == "amd64" and
+            (.Config.Labels | .["org.opencontainers.image.revision"] == $sha and
+              .["org.opencontainers.image.version"] == $version and
+              .["org.opencontainers.image.source"] == "https://github.com/kanban-tasker/kanban-tasker-web")' >/dev/null
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish only the stable version and verify its registry digest
+        env:
+          ID: ${{ needs.build-image.outputs.image }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/kanban-tasker/web
+          ref="$image:${TAG#v}"
+          # Reject conflicts and connectivity errors. A retry may observe its own exact image.
+          # Image IDs can represent either a config or a manifest across Docker stores.
+          # Pull before comparing so the same Docker engine supplies both IDs.
+          if ! docker manifest inspect "$ref" >/dev/null 2> inspect.err; then
+            grep -Eiq 'manifest unknown|no such manifest|manifest_unknown' inspect.err || { cat inspect.err >&2; exit 1; }
+            docker tag "$ID" "$ref"
+            docker push "$ref"
+          fi
+          docker pull --platform linux/amd64 "$ref"
+          test "$(docker image inspect --format '{{.Id}}' "$ref")" = "$ID"
+          digest=$(docker image inspect --format '{{json .RepoDigests}}' "$ref" |
+            jq -er --arg prefix "$image@" '[.[] | select(startswith($prefix))] | unique | select(length == 1) | .[0]')
+          [[ "${digest#*@}" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf '%s\n\n%s\n' "$ref" "$digest" >> "$GITHUB_STEP_SUMMARY"
 
   sync-main-to-develop:
     needs: release
