@@ -16,6 +16,7 @@ const loseCompletion = options.has('lost-completion');
 const changeWorkspace = options.has('change-workspace');
 const acknowledged = deferred<void>();
 const earlyPage = options.has('early-page');
+const stalePage: TaskStepDto[] | undefined = options.has('stale-page') ? [] : undefined;
 const pageRead = deferred<TaskStepDto[]>();
 const pageRendered = deferred<void>();
 
@@ -83,6 +84,12 @@ const api = apiDouble({
   setStepCompletion: async (taskId, stepId, isComplete) => {
     const current = fixture.saved.find(item => item.id === stepId && item.taskId === taskId);
     if (!current) throw new Error('Owned step not found');
+    if (stalePage) {
+      // The initial page was read before the append, but arrives during completion.
+      if (options.has('partial')) stalePage.push(...fixture.saved.slice(0, 1));
+      pageRead.resolve(stalePage);
+      await pageRendered.promise;
+    }
     const step = { ...current, isComplete };
     fixture.updates.push(step);
     if (!options.has('uncommitted'))
@@ -105,11 +112,11 @@ function Harness() {
   }, [task.id]);
 
   useEffect(() => {
-    if (earlyPage) void pageRead.promise.then(setSteps);
+    if (earlyPage || stalePage) void pageRead.promise.then(setSteps);
   }, []);
 
   useEffect(() => {
-    if (steps.length) pageRendered.resolve();
+    if (steps.length || steps === stalePage) pageRendered.resolve();
   }, [steps]);
 
   return (
@@ -124,6 +131,8 @@ function Harness() {
       }}
       task={task}
       steps={steps}
+      stepTotalCount={stalePage ? steps.length : undefined}
+      stepCompletedCount={stalePage ? steps.filter(step => step.isComplete).length : undefined}
       isBusy={busy}
       boards={[{ id: 22, name: 'Board' }]}
       columnsByBoard={new Map([[22, [columnFixture({ id: 1, boardId: 22 })]]])}
@@ -154,7 +163,8 @@ function Harness() {
           fixture.failures++;
         } finally {
           // A failed refresh leaves the drawer with the page read before the receipt.
-          if (!changeWorkspace && !earlyPage) setSteps([...fixture.saved]);
+          if (!changeWorkspace && !earlyPage && (!stalePage || fixture.tasks.length > 1))
+            setSteps([...fixture.saved]);
           setBusy(false);
         }
       }}

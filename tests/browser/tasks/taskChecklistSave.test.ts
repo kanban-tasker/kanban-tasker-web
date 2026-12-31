@@ -179,6 +179,55 @@ for (const width of [390, 1280]) {
     expect(errors).toEqual([]);
   });
 
+  for (const partial of [false, true]) {
+    test(`Stale checklist page preserves acknowledged appends (partial=${partial}, ${width})`, async ({
+      context, page, vite, origin,
+    }) => {
+      const query = '/?lost-completion&stale-page' + (partial ? '&partial' : '');
+      const errors = await openDrawer({ context, page, vite, origin }, width, query);
+      const add = page.getByRole('textbox', { name: 'New step', exact: true });
+      const titles = partial ? ['Same name', 'Middle', 'Same name', 'Last'] : ['Same name', 'Same name'];
+      for (const title of titles) {
+        await add.fill(title);
+        await add.press('Enter');
+      }
+      const rows = page.locator('.task-editor-step-row');
+      const index = titles.length - 2;
+      await rows.nth(index).getByRole('checkbox').check();
+      const save = page.locator('.task-editor-save-action');
+      await save.click();
+      await expect(page.getByText('Lost completion response', { exact: true })).toBeVisible();
+
+      const checkRows = async (saved: number) => {
+        await expect(rows).toHaveCount(titles.length);
+        for (const [i, title] of titles.entries()) {
+          const row = rows.nth(i);
+          await expect(row.getByRole('textbox')).toHaveValue(title);
+          await expect(row.getByRole('checkbox')).toBeChecked({ checked: i === index });
+          if (i < saved) await expect(row).toHaveAttribute('data-step-id', String(10 + i));
+          else await expect(row).not.toHaveAttribute('data-step-id');
+        }
+        await expect(page.locator('.task-editor-steps').getByText(`1/${titles.length}`, { exact: true })).toBeVisible();
+      };
+      await checkRows(index + 1);
+      const retry = page.getByRole('button', { name: 'Retry unsaved steps' });
+      await retry.click();
+      await expect(retry).toHaveCount(0);
+      await checkRows(index + 1);
+
+      // The next save appends only the remaining draft and publishes the full page.
+      await save.click();
+      await checkRows(titles.length);
+      const result = await page.evaluate(() => window.checklistSave);
+      expect(result.tasks).toEqual([0, 7]);
+      expect(result.appends).toEqual(titles);
+      expect(result.updates).toHaveLength(1);
+      expect(result.completionReads).toEqual([[7, 3, 10 + index]]);
+      expect(result.retryMutations).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+
   for (const outcome of ['committed', 'uncommitted', 'change-workspace', 'throttled']) {
     test(`New task handles a lost completion (${outcome}, ${width})`, async ({
       context,

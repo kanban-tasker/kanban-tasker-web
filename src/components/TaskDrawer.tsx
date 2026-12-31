@@ -58,6 +58,7 @@ type StepMutation = { kind: 'completion' } | { kind: 'title'; expectedTitle: str
 
 function createStepEdits() {
   return {
+    appended: new Set<number>(),
     titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Set<number>(),
     previous: new Map<number, TaskStepDto>(), failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>(),
   };
@@ -450,13 +451,22 @@ export function TaskDrawer({
   }, [task?.id, open, api, workspaceId, stepScope]);
 
   useEffect(() => {
-    setStepDrafts(current => [...steps.map(step => editedSteps.current.get(step.id) ?? step), ...current.filter(step => !step.id)]);
+    // A new task's first read may predate its appends. Keep acknowledged rows
+    // after that snapshot, without pinning them across later paging or access loss.
+    const retainAppends = savingMode === 'new' && !stepsAccessDenied && !canLoadMoreSteps && !canLoadPreviousSteps;
+    const missing = new Set(retainAppends ? stepEdits.appended : []);
+    for (const step of steps) missing.delete(step.id);
+    setStepDrafts(current => [
+      ...steps.map(step => editedSteps.current.get(step.id) ?? step),
+      ...current.filter(step => !step.id || missing.has(step.id)),
+    ]);
   }, [steps]);
 
   // A save that leaves the drawer open (failure, or no-op) returns to the normal mode once the parent is idle;
   // a successful save keeps its mode through the close animation and resets on the next open.
   useEffect(() => {
     if (savingMode && open && !isBusy) {
+      stepEdits.appended.clear();
       setSavingMode(null);
     }
   }, [isBusy, open, savingMode]);
@@ -466,9 +476,11 @@ export function TaskDrawer({
   const displayBoardName = resolvedBoardName || contextBoardName || boardName;
   const completedSteps = stepDrafts.filter((step) => step.isComplete).length;
   const pendingSteps = stepDrafts.filter(step => !step.id);
-  const stepProgress = stepTotalCount != null && stepCompletedCount != null
+  // A page older than a receipt also has stale counts.
+  const staleCounts = stepTotalCount != null && stepDrafts.length - pendingSteps.length > stepTotalCount;
+  const stepProgress = !staleCounts && stepTotalCount != null && stepCompletedCount != null
     ? `${stepCompletedCount + pendingSteps.filter(step => step.isComplete).length}/${stepTotalCount + pendingSteps.length}`
-    : onLoadMoreSteps && draft?.id ? 'Loading counts' : `${completedSteps}/${stepDrafts.length}`;
+    : !staleCounts && onLoadMoreSteps && draft?.id ? 'Loading counts' : `${completedSteps}/${stepDrafts.length}`;
   const metadataControlsDisabled = isMetadataLoading || Boolean(metadataError);
   const boardSelectValue = draft && boards.some((board) => board.id === draft.boardId) ? draft.boardId : '';
   const columnSelectValue = draft && columns.some((column) => column.columnName === draft.category) ? draft.category : '';
@@ -533,6 +545,7 @@ export function TaskDrawer({
         },
         stepSaved: (original, saved, needsUpdate) => {
           if (stepOwner.current.edits !== stepEdits) return;
+          if (draft.id === 0) stepEdits.appended.add(saved.id);
           if (needsUpdate) {
             editedSteps.current.set(saved.id, saved);
             stepEdits.failed.set(saved.id, { kind: 'completion' });
@@ -1189,7 +1202,7 @@ export function TaskDrawer({
                     error: stepsError, refreshRequired: stepsRefreshRequired, retryAt: stepsRetryAt }} label="steps" silentLoading
                     more={() => onLoadMoreSteps(readViewportAnchor(stepSection.current, 'data-step-id'))} />}
                 </Stack>
-                {stepTotalCount != null && <Typography variant="caption">{steps.length} of {stepTotalCount} saved steps loaded</Typography>}
+                {!staleCounts && stepTotalCount != null && <Typography variant="caption">{steps.length} of {stepTotalCount} saved steps loaded</Typography>}
                 {(canLoadPreviousSteps || canLoadMoreSteps) && <Stack direction="row" spacing={1}>
                   {canLoadPreviousSteps && onLoadPreviousSteps && <Button disabled={stepsLoading || stepsCoolingDown || Boolean(stepsError) || stepsRefreshRequired}
                     onClick={onLoadPreviousSteps}>Earlier steps</Button>}
