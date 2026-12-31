@@ -3,6 +3,7 @@ import type { KanbanApi } from './kanbanApi';
 
 export type TaskSaveProgress = {
   saveFailed?: (error: unknown) => void;
+  stepsRefreshed?: (steps: TaskStepDto[]) => void;
   taskSaved: (task: TaskDto) => void;
   stepSaved: (original: TaskStepDto, saved: TaskStepDto, needsUpdate: boolean) => void;
   uncertain: (step?: TaskStepDto) => void;

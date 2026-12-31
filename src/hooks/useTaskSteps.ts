@@ -112,6 +112,17 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
     fallbackAnchor.current = anchor;
     await owner.refresh();
   }, []);
+  const refreshAfterSaveFailure = useCallback(async () => {
+    const owner = owned();
+    if (!owner) return;
+    const revision = owner.readRevision();
+    await refresh(undefined, owner);
+    // A failed or skipped read can leave an older, apparently complete snapshot.
+    if (owner !== owned() || owner.readRevision() <= revision) return;
+    const page = owner.snapshot();
+    if (page.loaded && !page.loading && !page.error && !page.hasPrevious && !page.hasMore
+      && page.totalCount === page.items.length) return page.items;
+  }, [refresh]);
   const more = useCallback(async (anchor?: ViewportAnchor) => {
     fallbackAnchor.current = anchor;
     const owner = owned();
@@ -149,5 +160,5 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
       step => acknowledge(step, false, owner), () => { if (owner === owned()) void owner.refresh(); });
   }, [api, taskId, workspaceId, enabled, key, acknowledge]);
   return { page: result?.key === key ? result.page : null, restoration: result?.key === key ? result.restoration : undefined,
-    refresh, more, previous, start, bindViewport, acknowledge, capture: owned };
+    refresh, refreshAfterSaveFailure, more, previous, start, bindViewport, acknowledge, capture: owned };
 }

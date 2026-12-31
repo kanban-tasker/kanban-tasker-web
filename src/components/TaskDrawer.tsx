@@ -537,6 +537,21 @@ export function TaskDrawer({
           if (stepOwner.current.edits !== stepEdits) return;
           setSaveLocalError(error instanceof Error ? error.message : 'The task was not saved. Your draft is retained.');
         },
+        stepsRefreshed: rows => {
+          if (stepOwner.current.edits !== stepEdits || !stepEdits.appended.size) return;
+          // Unlike the initial page, this complete read began after the last write.
+          // Retire receipts even if React already rendered that page during Save.
+          const removed = new Set(stepEdits.appended);
+          stepEdits.appended.clear();
+          for (const row of rows) removed.delete(row.id);
+          for (const id of removed) {
+            editedSteps.current.delete(id);
+            stepEdits.failed.delete(id);
+            stepEdits.previous.delete(id);
+            stepEdits.uncertain.delete(id);
+          }
+          if (removed.size) setStepDrafts(current => current.filter(step => !removed.has(step.id)));
+        },
         taskSaved: saved => {
           if (stepOwner.current.edits !== stepEdits) return;
           if (draft.id === 0 && saved.id > 0)

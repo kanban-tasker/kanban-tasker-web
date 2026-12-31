@@ -969,8 +969,9 @@ export default function App() {
       }, verifyOwner).catch(async error => {
         verifyOwner();
         progress?.saveFailed?.(error);
-        await taskSteps.refresh();
+        const refreshed = await taskSteps.refreshAfterSaveFailure();
         verifyOwner();
+        if (refreshed) progress?.stepsRefreshed?.(refreshed);
         throw error;
       });
       if (isNewTask) {

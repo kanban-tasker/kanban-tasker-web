@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createAppTheme } from '../../src/appTheme';
 import { TaskDrawer } from '../../src/components/TaskDrawer';
+import { useTaskSteps } from '../../src/hooks/useTaskSteps';
 import type { TaskDto, TaskStepDto } from '../../src/models/kanban';
 import { saveTaskChecklist } from '../../src/services/saveTaskChecklist';
 import '../../src/styles.css';
@@ -15,6 +16,9 @@ const options = new URLSearchParams(location.search);
 const loseCompletion = options.has('lost-completion');
 const changeWorkspace = options.has('change-workspace');
 const acknowledged = deferred<void>();
+const recovery = options.get('recovery');
+const initialRead = deferred<void>();
+const ignoreRows = () => {};
 const earlyPage = options.has('early-page');
 const stalePage: TaskStepDto[] | undefined = options.has('stale-page') ? [] : undefined;
 const pageRead = deferred<TaskStepDto[]>();
@@ -38,11 +42,20 @@ const api = apiDouble({
 
     return { ...draft, id: 7 };
   },
-  getStepPage: async () => {
+  getStepPage: async (_id, _workspace, _cursor, _signal, _anchor, counts) => {
+    if (recovery && counts) {
+      const initial = !fixture.appends.length;
+      if ((initial && recovery === 'no-page') || (!initial && recovery === 'failed'))
+        throw new Error('Checklist read unavailable');
+      if ((initial && recovery === 'cooldown') || (!initial && recovery === 'throttled'))
+        throw Object.assign(new Error('Checklist read throttled'), { status: 429 });
+    }
+    if (recovery && !counts) await initialRead.promise;
     // Wait for React to commit the new task ID before completing the append.
     if (loseCompletion) await acknowledged.promise;
     return {
-      items: fixture.saved,
+      items: [...fixture.saved],
+      stepCounts: { completedCount: fixture.saved.filter(step => step.isComplete).length },
       totalCount: fixture.saved.length,
       collectionVersion: 'v1',
       nextCursor: null,
@@ -56,6 +69,7 @@ const api = apiDouble({
     if (!step) throw new Error('Owned step not found');
     return step;
   },
+  getListsPage: async () => ({ items: [], nextCursor: null, collectionVersion: 'v1', totalCount: 0 }),
   getBoardMetadata: async () => ({ id: 22, workspaceId: 3, name: 'Board', notes: '' }),
   getConfiguredColumnSelection: async () => ({ collectionVersion: '1', selected: null }),
   appendStep: async (taskId, _workspaceId, title: string) => {
@@ -63,7 +77,10 @@ const api = apiDouble({
 
     if (fixture.unknown) throw new Error('Lost append response');
 
-    if (title === 'Second pending' && fixture.failSecond) throw { status: 409 };
+    if (title === 'Second pending' && fixture.failSecond) {
+      if (recovery) fixture.saved = []; // Another client removed the acknowledged step.
+      throw Object.assign(new Error('Checklist changed'), { status: 409 });
+    }
 
     const step = {
       id: fixture.saved.length + 10,
@@ -84,6 +101,10 @@ const api = apiDouble({
   setStepCompletion: async (taskId, stepId, isComplete) => {
     const current = fixture.saved.find(item => item.id === stepId && item.taskId === taskId);
     if (!current) throw new Error('Owned step not found');
+    if (recovery === 'missing') {
+      fixture.saved = [];
+      throw Object.assign(new Error('Step removed'), { status: 404 });
+    }
     if (stalePage) {
       // The initial page was read before the append, but arrives during completion.
       if (options.has('partial')) stalePage.push(...fixture.saved.slice(0, 1));
@@ -106,6 +127,12 @@ function Harness() {
   );
   const [steps, setSteps] = useState<TaskStepDto[]>([]);
   const [busy, setBusy] = useState(false);
+  const taskSteps = useTaskSteps(api, task.id, 3, Boolean(recovery), ignoreRows);
+  const page = taskSteps.page;
+
+  useEffect(() => {
+    if (page && !page.loading && (page.loaded || page.error)) initialRead.resolve();
+  }, [page]);
 
   useEffect(() => {
     if (task.id === 7) acknowledged.resolve();
@@ -123,16 +150,24 @@ function Harness() {
     <TaskDrawer
       {...callbacks}
       open
-      api={loseCompletion ? api : undefined}
+      api={loseCompletion || recovery ? api : undefined}
       workspaceId={changeWorkspace && task.id === 7 ? 4 : 3}
       onSaveStep={async (step, _anchor, mutation) => {
         fixture.retryMutations.push(mutation.kind);
         return step;
       }}
       task={task}
-      steps={steps}
-      stepTotalCount={stalePage ? steps.length : undefined}
-      stepCompletedCount={stalePage ? steps.filter(step => step.isComplete).length : undefined}
+      steps={recovery ? page?.items ?? [] : steps}
+      stepTotalCount={stalePage ? steps.length : page?.totalCount}
+      stepCompletedCount={stalePage ? steps.filter(step => step.isComplete).length : page?.stepCounts?.completedCount}
+      stepsError={page?.error ?? ''}
+      stepsLoading={page?.loading}
+      stepsRetryAt={page?.retryAt}
+      stepsAccessDenied={page?.accessDenied}
+      stepsRefreshRequired={page?.refreshRequired}
+      canLoadMoreSteps={page?.hasMore}
+      canLoadPreviousSteps={page?.hasPrevious}
+      onStepViewportReader={taskSteps.bindViewport}
       isBusy={busy}
       boards={[{ id: 22, name: 'Board' }]}
       columnsByBoard={new Map([[22, [columnFixture({ id: 1, boardId: 22 })]]])}
@@ -159,11 +194,16 @@ function Harness() {
             },
             () => {},
           );
-        } catch {
+        } catch (error) {
+          if (recovery) {
+            progress?.saveFailed?.(error);
+            const refreshed = await taskSteps.refreshAfterSaveFailure();
+            if (refreshed) progress?.stepsRefreshed?.(refreshed);
+          }
           fixture.failures++;
         } finally {
           // A failed refresh leaves the drawer with the page read before the receipt.
-          if (!changeWorkspace && !earlyPage && (!stalePage || fixture.tasks.length > 1))
+          if (!recovery && !changeWorkspace && !earlyPage && (!stalePage || fixture.tasks.length > 1))
             setSteps([...fixture.saved]);
           setBusy(false);
         }

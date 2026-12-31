@@ -278,3 +278,39 @@ for (const width of [390, 1280]) {
     });
   }
 }
+
+for (const recovery of ['conflict', 'missing', 'no-page', 'failed', 'throttled', 'cooldown']) {
+  test(`Post-failure checklist refresh reconciles a deleted append (${recovery})`, async ({
+    context, page, vite, origin,
+  }) => {
+    const errors = await openDrawer({ context, page, vite, origin }, 390, '/?recovery=' + recovery);
+    const add = page.getByRole('textbox', { name: 'New step', exact: true });
+    for (const title of ['First saved', 'Second pending']) {
+      await add.fill(title);
+      await add.press('Enter');
+    }
+
+    const rows = page.locator('.task-editor-step-row');
+    const missing = recovery === 'missing';
+    if (missing) await rows.first().getByRole('checkbox').check();
+    await page.locator('.task-editor-save-action').click();
+    await page.waitForFunction(() => window.checklistSave.failures === 1);
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+    await expect(page.getByText(missing ? 'Step removed' : 'Checklist changed', { exact: true }).first()).toBeVisible();
+
+    const refreshed = ['conflict', 'missing', 'no-page'].includes(recovery);
+    await expect(rows).toHaveCount(refreshed ? 1 : 2);
+    if (!refreshed) {
+      await expect(rows.first()).toHaveAttribute('data-step-id', '10');
+      await expect(rows.first().getByRole('textbox')).toHaveValue('First saved');
+    }
+    await expect(rows.last()).not.toHaveAttribute('data-step-id');
+    await expect(rows.last().getByRole('textbox')).toHaveValue('Second pending');
+    await expect(page.getByRole('button', { name: 'Retry unsaved steps' })).toHaveCount(0);
+    const result = await page.evaluate(() => window.checklistSave);
+    expect(result.appends).toEqual(missing ? ['First saved'] : ['First saved', 'Second pending']);
+    expect(result.retryMutations).toEqual([]);
+    expect(result.saved).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
