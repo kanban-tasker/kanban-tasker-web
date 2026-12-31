@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.0
 
 Kora treats a blank or whitespace-only regional policy version as unavailable and keeps the unsent draft until the server returns a valid decision.
 
