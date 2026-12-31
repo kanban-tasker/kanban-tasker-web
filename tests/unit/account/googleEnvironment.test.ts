@@ -99,7 +99,7 @@ describe('Google sign-in environment', () => {
       clientId: 'placeholder',
       deploymentEnvironment: 'production',
       apiBaseUrl: 'http://localhost:5002',
-      browserOrigin: 'https://kanban-tasker.ngrok.dev',
+      browserOrigin: 'https://example-test-tunnel.ngrok.dev',
     });
 
     assert.equal(unsafe.length, 4);
