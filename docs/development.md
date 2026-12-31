@@ -63,7 +63,8 @@ Run from the React checkout. Use the actual fixture directory as the first argum
 
 | Running fixture | Command |
 | --- | --- |
-| Vite with a SelfHosted API | `corepack yarn smoke:local ../kanban-tasker/.community` |
+| Vite with the [Compose API and identity service](../README.md#develop-against-the-api) | `corepack yarn smoke:local ../kanban-tasker/.community/compose` |
+| Vite with a SelfHosted API launched from source | `corepack yarn smoke:local ../kanban-tasker/.community` |
 | Vite with a one-workspace SelfHostedWithBilling fixture and attachments enabled | `corepack yarn smoke:local ../kanban-tasker/.community --capped` |
 | Packaged UI with the default Compose stack | `corepack yarn smoke:local ../kanban-tasker/.community/compose --static` |
 | Packaged UI with the optional fictional Billing demo | `corepack yarn smoke:local ../kanban-tasker/.community/compose --static --demo` |
