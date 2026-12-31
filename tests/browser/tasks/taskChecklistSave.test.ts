@@ -144,7 +144,7 @@ for (const width of [390, 1280]) {
     assert.deepEqual(errors, []);
   });
 
-  for (const outcome of ['committed', 'uncommitted', 'change-workspace']) {
+  for (const outcome of ['committed', 'uncommitted', 'change-workspace', 'throttled']) {
     test(`New task handles a lost completion (${outcome}, ${width})`, async ({
       context,
       page,
@@ -171,15 +171,24 @@ for (const width of [390, 1280]) {
         return;
       }
       await expect(page.getByText('Lost completion response', { exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Retry unsaved steps' }).click();
+      const retry = page.getByRole('button', { name: 'Retry unsaved steps' });
+      await retry.click();
+      const reads = [[7, 3, 10]];
+      if (outcome === 'throttled') {
+        await expect(page.getByText('Read throttled', { exact: true })).toBeVisible();
+        await expect(checkbox).toBeChecked();
+        await expect(retry).toBeEnabled();
+        await retry.click();
+        reads.push([7, 3, 10]);
+      }
 
       const result = await page.evaluate(() => window.checklistSave);
       expect(result.retryMutations).toEqual([]);
-      expect(result.completionReads).toEqual([[7, 3, 10]]);
+      expect(result.completionReads).toEqual(reads);
       expect(result.tasks).toEqual([0]);
       expect(result.appends).toEqual(['Keep receipt']);
       expect(result.updates).toHaveLength(1);
-      await expect(checkbox).toBeChecked({ checked: outcome === 'committed' });
+      await expect(checkbox).toBeChecked({ checked: outcome !== 'uncommitted' });
       await expect(page.getByRole('button', { name: 'Retry unsaved steps' })).toHaveCount(0);
       expect(errors).toEqual([]);
     });

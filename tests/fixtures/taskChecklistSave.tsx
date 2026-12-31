@@ -46,6 +46,8 @@ const api = apiDouble({
   },
   getOwnedStep: async (taskId, workspaceId, stepId) => {
     fixture.completionReads.push([taskId, workspaceId, stepId]);
+    if (options.has('throttled') && fixture.completionReads.length === 1)
+      throw Object.assign(new Error('Read throttled'), { status: 429 });
     const step = fixture.saved.find(item => item.id === stepId && item.taskId === taskId);
     if (!step) throw new Error('Owned step not found');
     return step;

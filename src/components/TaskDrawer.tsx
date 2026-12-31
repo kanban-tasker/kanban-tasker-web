@@ -643,11 +643,12 @@ export function TaskDrawer({
     };
     const owner = stepScope;
     if (stepOwner.current !== owner || stepWritesDisabled || stepEdits.pending.has(step.id)) return;
+    const reconciling = stepEdits.uncertain.has(step.id);
     stepEdits.pending.add(step.id);
     setStepLocalError('');
     try {
       // An uncertain write is reconciled by reading; this action never replays it.
-      if (stepEdits.uncertain.has(step.id)) {
+      if (reconciling) {
         if (!api || !workspaceId) throw new Error('Reopen the task to reconcile this step.');
         const current = await api.getOwnedStep(step.taskId, workspaceId, step.id);
         if (stepOwner.current !== owner) return;
@@ -669,7 +670,8 @@ export function TaskDrawer({
       acceptStepReceipt(step, saved, mutation);
     } catch (error) {
       if (stepOwner.current !== owner) return;
-      rejectStepMutation(step, mutation, error);
+      // A failed read cannot establish whether the original write was rejected.
+      if (!reconciling) rejectStepMutation(step, mutation, error);
       setStepLocalError(error instanceof Error ? error.message : 'The step was not saved. Your draft is retained.');
     } finally {
       stepEdits.pending.delete(step.id);
