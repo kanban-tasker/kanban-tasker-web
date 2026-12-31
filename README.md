@@ -6,7 +6,7 @@ Plan work in Today, Boards, lists and the scheduler. This React and TypeScript c
 
 ![Spring planting board with garden tasks in Backlog, Ready, In progress and Done](docs/images/boards.png)
 
-[Watch the web demo (20 s, silent MP4)](docs/demos/spring-planting.mp4) · Complete a checklist, save the task, drag it to Done and check Today.
+[Plan a planting day on the web (40 s, silent MP4)](docs/demos/planting-day.mp4) · Create a high-priority, all-day task with two steps. Finish sorting the seeds, drag that card to Done and find the new task in Today.
 
 The examples use fictional data in dark mode. Both light and dark modes are supported. [Artwork terms](ARTWORK.md)
 
