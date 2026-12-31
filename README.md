@@ -4,9 +4,11 @@ Plan work in Today, Boards, lists and the scheduler. This React and TypeScript c
 
 [First run](#first-run) · [Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Contributing](CONTRIBUTING.md)
 
-![Spring planting board with tasks in Backlog, Ready, In progress and Done](docs/images/boards.png)
+![Spring planting board with garden tasks in Backlog, Ready, In progress and Done](docs/images/boards.png)
 
-_A fictional community garden project on an independent server with Billing disabled._
+[Watch the web demo (20 s, silent MP4)](docs/demos/spring-planting.mp4) · Complete a checklist, save the task, drag it to Done and check Today.
+
+The examples use fictional data in dark mode. Both light and dark modes are supported. [Artwork terms](ARTWORK.md)
 
 ## First run
 
