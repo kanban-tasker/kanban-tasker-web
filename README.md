@@ -49,14 +49,20 @@ Create a board, save a task and reload its page. Check `member` in a second brow
 
 ### Develop against the API
 
-Use Node 24.15+ and Corepack with the pinned Yarn 4.12.0. If the stack above is running, first run `docker compose stop web` from the API checkout to release port 51472. In this **React checkout**, run the following.
+For the [local stack](#run-the-local-stack), start Compose and then run `docker compose stop web` in the API checkout to release port 51472. Leave the API, database and identity service running. The sandbox uses the React development defaults, so a clean checkout needs no `.env.local` or provider registration. For your own API, [configure the matching origins and sign-in method](docs/configuration.md) instead.
+
+In this **React checkout**, use Node 24.15+ and Corepack with the pinned Yarn 4.12.0. For the sandbox, start in a shell without `KANBAN_SETTINGS_FILE` or `VITE_*` overrides.
 
 ```sh
 corepack yarn install --immutable
 corepack yarn dev --host 127.0.0.1 --port 51472 --strictPort
 ```
 
-Open [the same web origin](http://127.0.0.1:51472). The default development configuration targets the API on port 51470. After stopping Vite, `docker compose start web` in the API checkout restores the packaged client.
+Open [the sandbox web origin](http://127.0.0.1:51472) in a fresh browser profile. In the Network panel check that `/api/v1/auth/browser/session` goes to `http://127.0.0.1:51470`. Choose **Continue with single sign-on** and check that the browser visits the API's `/signin` endpoint. Sign in as `owner`, create a test task and reload. Sign out and confirm the workspace closes.
+
+For [automated integration checks](docs/development.md#disposable-integration-checks) on a fresh disposable stack, use `corepack yarn smoke:local ../kanban-tasker/.community/compose` from a second React terminal with Playwright Chromium installed. This command creates and removes records and writes a private export. Use `--static` only when testing the packaged site.
+
+After stopping Vite, `docker compose start web` in the API checkout restores the packaged client.
 
 ## Settings
 
