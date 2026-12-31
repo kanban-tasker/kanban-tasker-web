@@ -544,7 +544,13 @@ export function TaskDrawer({
             stepEdits.previous.delete(saved.id);
             setStepLocalError('');
           }
-          setStepDrafts(current => current.map(item => item === original || item.id === saved.id ? saved : item));
+          setStepDrafts(current => {
+            // A concurrent page read may already show the append. Keep its server
+            // position and remove only the draft that produced this receipt.
+            const rows = current.some(item => item.id === saved.id)
+              ? current.filter(item => item !== original) : current;
+            return rows.map(item => item === original || item.id === saved.id ? saved : item);
+          });
         },
         stepCompletionFailed: (step, error) => {
           if (stepOwner.current.edits !== stepEdits) return;

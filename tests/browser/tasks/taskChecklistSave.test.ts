@@ -144,6 +144,41 @@ for (const width of [390, 1280]) {
     assert.deepEqual(errors, []);
   });
 
+  test(`Checklist page arriving before append receipt preserves each draft once (${width})`, async ({
+    context, page, vite, origin,
+  }) => {
+    const errors = await openDrawer({ context, page, vite, origin }, width, '/?lost-completion&early-page');
+    const add = page.getByRole('textbox', { name: 'New step', exact: true });
+    const titles = ['Same name', 'Middle', 'Same name'];
+    for (const title of titles) {
+      await add.fill(title);
+      await add.press('Enter');
+    }
+    const rows = page.locator('.task-editor-step-row');
+    await rows.first().getByRole('checkbox').check();
+    await page.locator('.task-editor-save-action').click();
+    await expect(page.getByText('Lost completion response', { exact: true })).toBeVisible();
+
+    const checkRows = async () => {
+      await expect(rows).toHaveCount(titles.length);
+      await expect(rows.first()).toHaveAttribute('data-step-id', '10');
+      await expect(rows.first().getByRole('checkbox')).toBeChecked();
+      await expect(rows.last().getByRole('checkbox')).not.toBeChecked();
+      for (const [index, title] of titles.entries())
+        await expect(rows.nth(index).getByRole('textbox')).toHaveValue(title);
+    };
+    await checkRows();
+    const retry = page.getByRole('button', { name: 'Retry unsaved steps' });
+    await retry.click();
+    await expect(retry).toHaveCount(0);
+    await checkRows();
+    const result = await page.evaluate(() => window.checklistSave);
+    expect(result.appends).toEqual(['Same name']);
+    expect(result.completionReads).toEqual([[7, 3, 10]]);
+    expect(result.retryMutations).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   for (const outcome of ['committed', 'uncommitted', 'change-workspace', 'throttled']) {
     test(`New task handles a lost completion (${outcome}, ${width})`, async ({
       context,

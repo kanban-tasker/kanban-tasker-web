@@ -15,6 +15,9 @@ const options = new URLSearchParams(location.search);
 const loseCompletion = options.has('lost-completion');
 const changeWorkspace = options.has('change-workspace');
 const acknowledged = deferred<void>();
+const earlyPage = options.has('early-page');
+const pageRead = deferred<TaskStepDto[]>();
+const pageRendered = deferred<void>();
 
 const fixture: Window['checklistSave'] = (window.checklistSave = {
   failSecond: true,
@@ -70,6 +73,10 @@ const api = apiDouble({
     };
 
     fixture.saved.push(step);
+    if (earlyPage) {
+      pageRead.resolve([...fixture.saved]);
+      await pageRendered.promise;
+    }
 
     return { step, collectionVersion: 'v2' };
   },
@@ -96,6 +103,14 @@ function Harness() {
   useEffect(() => {
     if (task.id === 7) acknowledged.resolve();
   }, [task.id]);
+
+  useEffect(() => {
+    if (earlyPage) void pageRead.promise.then(setSteps);
+  }, []);
+
+  useEffect(() => {
+    if (steps.length) pageRendered.resolve();
+  }, [steps]);
 
   return (
     <TaskDrawer
@@ -138,7 +153,8 @@ function Harness() {
         } catch {
           fixture.failures++;
         } finally {
-          if (!changeWorkspace) setSteps([...fixture.saved]);
+          // A failed refresh leaves the drawer with the page read before the receipt.
+          if (!changeWorkspace && !earlyPage) setSteps([...fixture.saved]);
           setBusy(false);
         }
       }}
