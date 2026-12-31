@@ -12,6 +12,25 @@ it('allows a new gesture after a continuation fails before returning a promise',
   expect(more).toHaveBeenCalledTimes(2);
 });
 
+it('lets the focused button own Space without also loading on keydown', () => {
+  const more = vi.fn();
+  const { getByRole } = render(<ScrollContinuation state={{ hasMore: true }} label="cards" more={more} />);
+  const button = getByRole('button', { name: 'Continue loading cards' });
+  button.focus();
+  fireEvent.keyDown(button, { key: ' ' });
+  expect(more).not.toHaveBeenCalled();
+  fireEvent.keyUp(button, { key: ' ' });
+  fireEvent.click(button);
+  expect(more).toHaveBeenCalledTimes(1);
+});
+
+it('still accepts Space as a scroll gesture outside controls', () => {
+  const more = vi.fn();
+  render(<ScrollContinuation state={{ hasMore: true }} label="cards" more={more} />);
+  fireEvent.keyDown(window, { key: ' ' });
+  expect(more).toHaveBeenCalledTimes(1);
+});
+
 it.each([
   { name: 'Continue loading cards', state: { hasMore: true } },
   { name: 'Retry cards', state: { error: 'Read failed' } },

@@ -97,6 +97,8 @@ export function ScrollContinuation({ state, label, more, disabled = false, horiz
     const key = (event: Event) => {
       const keyboard = event as KeyboardEvent;
       if (keyboard.target instanceof HTMLElement && keyboard.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      // A focused button also receives a click when Space is released.
+      if (keyboard.key === ' ' && keyboard.target instanceof HTMLElement && keyboard.target.closest('button, [role="button"]')) return;
       // A schedule slot owns its navigation keys and Space creates a draft.
       if (keyboard.target instanceof HTMLElement && keyboard.target.closest('[data-slot-time]') &&
         ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].includes(keyboard.key)) return;
