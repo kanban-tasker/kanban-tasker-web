@@ -1,9 +1,10 @@
 import { chromium } from '@playwright/test'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
-import { openSmokeFixture } from './smoke-fixture.mts'
+import { openSmokeFixture, smokeDirectory } from './smoke-fixture.mts'
 
-const { realm, saveExport } = openSmokeFixture(process.argv[2])
+const directory = smokeDirectory(process.argv.slice(2), ['--static', '--demo', '--capped'])
+const { realm, saveExport } = openSmokeFixture(directory)
 const web = 'http://127.0.0.1:51472'
 const api = 'http://127.0.0.1:51470'
 const browser = await chromium.launch()

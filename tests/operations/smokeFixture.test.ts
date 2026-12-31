@@ -3,7 +3,7 @@ import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, wr
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { openSmokeFixture } from '../../scripts/smoke-fixture.mts';
+import { openSmokeFixture, smokeDirectory } from '../../scripts/smoke-fixture.mts';
 
 let root: string;
 let fixture: string;
@@ -41,6 +41,20 @@ it('rejects multiple names for the same input file', () => {
   expect(() => openSmokeFixture(fixture)).toThrow(/Expected a regular realm\.json/);
 });
 
+it.each([
+  ['local', '--static', '--demo'],
+  ['local', '--capped'],
+  ['native', '--connected'],
+])('uses the configured fixture without a path for %s %s', (name, ...flags) => {
+  writeFileSync(join(fixture, 'realm.json'), 'invalid');
+  const run = (...args: string[]) => spawnSync(process.execPath,
+    [`scripts/${name}-smoke.mts`, ...args], { encoding: 'utf8' });
+  expect(run(...flags).stderr).toContain('Invalid smoke fixture JSON');
+  expect(smokeDirectory([fixture, ...flags], flags)).toBe(fixture);
+  expect(() => smokeDirectory([...flags, 'unexpected-path'], flags)).toThrow(/Unexpected smoke argument/);
+  expect(() => smokeDirectory(['--unknown'], flags)).toThrow(/Unexpected smoke argument/);
+});
+
 it.each(['local', 'native'])('keeps malformed %s realm content out of errors', name => {
   for (const content of ['PRIVATE-FIXTURE bad json', '{"realm":"PRIVATE-FIXTURE","users":[]}']) {
     writeFileSync(join(fixture, 'realm.json'), content);
@@ -52,10 +66,16 @@ it.each(['local', 'native'])('keeps malformed %s realm content out of errors', n
   }
 });
 
-it.each(['local', 'native'])('rejects a redirected %s fixture before starting a browser', (name) => {
+for (const name of ['local', 'native']) it(`rejects a redirected ${name} fixture before starting a browser`, ({ skip }) => {
   const outside = join(root, 'other.json');
   writeFileSync(outside, '{"realm":"not-boards"}');
-  symlinkSync(outside, join(fixture, 'realm.json'));
+  try {
+    symlinkSync(outside, join(fixture, 'realm.json'));
+  } catch (error) {
+    if (process.platform === 'win32' && (error as NodeJS.ErrnoException).code === 'EPERM')
+      return skip('File symlink creation needs Windows Developer Mode or an elevated token.');
+    throw error;
+  }
   expect(() => execFileSync(process.execPath, [`scripts/${name}-smoke.mts`, fixture],
     { stdio: 'pipe' })).toThrow(/Expected a regular realm\.json/);
 });

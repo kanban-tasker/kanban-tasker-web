@@ -38,6 +38,15 @@ function readRealm(root: string) {
   }
 }
 
+export function smokeDirectory(args: string[], allowedFlags: readonly string[]) {
+  const directory = args[0]?.startsWith('--') ? undefined : args[0]
+  const flags = args.slice(directory === undefined ? 0 : 1)
+  if (flags.some(flag => !allowedFlags.includes(flag))) {
+    throw new Error('Unexpected smoke argument. Pass an optional directory before supported flags.')
+  }
+  return directory
+}
+
 export function openSmokeFixture(directory?: string) {
   const root = realpathSync(fixtureDirectory(directory))
   const text = readRealm(root)

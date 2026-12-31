@@ -81,7 +81,7 @@ If the API checkout is elsewhere, set `KANBAN_SMOKE_FIXTURE_DIR` in a dedicated 
 
 ```sh
 export KANBAN_SMOKE_FIXTURE_DIR=/home/developer/test-api/.community/compose
-corepack yarn smoke:local "$KANBAN_SMOKE_FIXTURE_DIR" --static
+corepack yarn smoke:local --static
 unset KANBAN_SMOKE_FIXTURE_DIR
 ```
 
