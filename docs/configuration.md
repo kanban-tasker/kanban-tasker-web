@@ -83,6 +83,8 @@ Replace the example HTTPS origins with your own. Use the normal package commands
 | `corepack yarn build --mode staging` | `staging` | Staging bundle in `dist/` |
 | `corepack yarn build` | `production` | Release bundle in `dist/` |
 
+The profile sets the API destination. Vite chooses its own listening address. For the [Compose sandbox](../README.md#develop-against-the-api), keep `--host 127.0.0.1 --port 51472 --strictPort` on the dev command even with a pointer. Plain `corepack yarn dev` normally listens on a different origin. If you change ports, update the allowed web origin and any sign-in redirects that use it.
+
 To move to another machine, check out the reviewed settings revision and recreate the pointer there. After updating the settings repository, restart the dev server or rebuild. To return to individual settings, remove the pointer from both the shell and local dotenv files.
 
 The shell takes priority over dotenv files when selecting the pointer. A selected section **replaces** all Vite field inputs, including shell overrides. Omitted fields use application defaults unless the host supplies a [runtime value](#how-settings-load). Missing or empty sections, unknown fields, non-string values and conflicting deployment environment names stop startup or compilation. Check the mode spelling and restart Vite after edits. Each build replaces `dist/`. Opening a bundle can contact that environment.
@@ -133,7 +135,13 @@ VITE_GOOGLE_SIGN_IN_ENABLED=false
 
 On the API select `Authentication__Mode=Oidc`. Set `Authentication__Oidc__Authority`, `Authentication__Oidc__ClientId`, `Authentication__Oidc__ApiOrigin` and `Authentication__Oidc__WebOrigin`. Keep any required client secret there. The browser opens the API's `/signin` endpoint. Register the **API origin** followed by `/signin-oidc` at the issuer. The API validates the identity and returns the browser to the web origin.
 
-For both independent modes configure the exact web origin in `Cors__AllowedOrigins__0` on the API. If browser session origins are configured separately, include it in `Authentication__BrowserSessions__AllowedOrigins__0` too. Prefer same-site HTTPS origins and allow credentialed requests. Match the server's access policy to your intended accounts.
+## API checks for both independent modes
+
+Configure these settings on the API. The disposable sandbox already supplies the workspace origin and its own approved users.
+
+1. Include the exact web origin in `Cors__AllowedOrigins__0` and, when configured separately, `Authentication__BrowserSessions__AllowedOrigins__0`. Use the next free index for an additional origin. Prefer same-site HTTPS origins and allow credentialed requests.
+2. Both self-hosted profiles require `Authentication__EnvironmentAccess__Mode=EmailAllowlist`. Add permitted verified email addresses at `Authentication__EnvironmentAccess__AllowedEmails__0`, `__1` and so on. Check the identity returned by the provider if sign-in succeeds there but the API refuses the user. Keep this list off the client.
+3. Restart the API after configuration changes. Check `/health/ready` on the API origin, then sign in and reload the client. If the wrong API receives the session request, check the [runtime and build settings](#how-settings-load), the selected mode and any shell pointer before changing the identity registration.
 
 ## Direct sign-in
 
