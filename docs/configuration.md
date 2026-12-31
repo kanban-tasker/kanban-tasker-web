@@ -111,7 +111,7 @@ Every name in this table works as a Vite key and a runtime string key. The final
 | `VITE_LOCAL_DEV_USER` | `local-dev@example.invalid`. Fictional identity used only by the development authentication adapter. | Unavailable |
 | `VITE_USE_HTTPS_FOR_LOCAL_API` | `false`. Legacy fallback selector in [the API client](../src/services/kanbanApi.ts) for `http://localhost:5002` or `https://localhost:7002`. Normal configuration always supplies an API origin first. Change `VITE_API_BASE_URL` to choose the endpoint. | Unavailable |
 
-The Docker build defaults `BOARDS_SIGN_IN_MODE` to `oidc` and accepts only `oidc` or `direct`. Direct builds require at least one provider flag literally equal to `true`. The build context [excludes local settings](../community/Dockerfile.dockerignore). Rebuild after changing arguments. Setting variables on a running Nginx container cannot regenerate the bundle. `BOARDS_WEB_DIR` is a separate API Compose input locating this checkout. It defaults to `../kanban-tasker-web-react`.
+The Docker build defaults `BOARDS_SIGN_IN_MODE` to `oidc` and accepts only `oidc` or `direct`. Direct builds require at least one provider flag literally equal to `true`. The build context [excludes local settings](../community/Dockerfile.dockerignore). Rebuild after changing arguments. Setting variables on a running Nginx container cannot regenerate the bundle. `BOARDS_WEB_DIR` is a separate API Compose input locating this checkout. It defaults to `../kanban-tasker-web`.
 
 ### Mode and origin checks
 

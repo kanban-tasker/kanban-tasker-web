@@ -1943,9 +1943,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"kanban-tasker-web-react@workspace:.":
+"kanban-tasker-web@workspace:.":
   version: 0.0.0-use.local
-  resolution: "kanban-tasker-web-react@workspace:."
+  resolution: "kanban-tasker-web@workspace:."
   dependencies:
     "@azure/msal-browser": "npm:^5.10.0"
     "@azure/msal-react": "npm:^5.4.0"

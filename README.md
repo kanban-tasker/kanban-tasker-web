@@ -35,7 +35,7 @@ The two tests check that an uncertain save never adds a step twice, at phone and
 
 ### Run the local stack
 
-Place the [Kanban Tasker API checkout](https://github.com/kanban-tasker/kanban-tasker) and `kanban-tasker-web-react` side by side. Use PowerShell 7.4+ and Docker Compose v2 with Linux containers. For a different layout set `$env:BOARDS_WEB_DIR` to this React checkout's absolute path in the PowerShell session running Compose. Keep loopback ports 51470–51472 free. Check `docker compose ls` before starting so you do not reuse another checkout's `boards-sandbox` project.
+Place the [Kanban Tasker API checkout](https://github.com/kanban-tasker/kanban-tasker) and `kanban-tasker-web` side by side. Use PowerShell 7.4+ and Docker Compose v2 with Linux containers. For a different layout set `$env:BOARDS_WEB_DIR` to this React checkout's absolute path in the PowerShell session running Compose. Keep loopback ports 51470–51472 free. Check `docker compose ls` before starting so you do not reuse another checkout's `boards-sandbox` project.
 
 Run these commands in a **fresh API checkout**. The first command generates private local settings and test identities. Run it once. Keep the generated files and data volumes together.
 
