@@ -59,6 +59,8 @@ Use Node 24.15+, Corepack and a clean checkout. Run `corepack yarn install --imm
 
 These checks use **a running disposable installation** and can create, archive and delete test records. Use a clean fixture with one default workspace and the API's generated `realm.json`. An interrupted run can leave test records. Keep the output ZIP private.
 
+The [fixture reader](../scripts/smoke-fixture.mts) accepts the two sibling directories below. Inside either directory, `realm.json` must be a regular file with a single link. Each local export replaces `smoke.zip` without following an existing link.
+
 Run from the React checkout. Use the actual fixture directory as the first argument before flags. With no argument the OIDC scripts use `../kanban-tasker/.community`. The [Compose example](../README.md#run-the-local-stack) uses its `compose` subdirectory. The scripts expect `127.0.0.1` on ports 51470 (API), 51471 (issuer), 51472 (web) and optionally 51474.
 
 | Running fixture | Command |
@@ -72,6 +74,16 @@ Run from the React checkout. Use the actual fixture directory as the first argum
 [The local script](../scripts/local-smoke.mts) checks login refusal, owner login, simultaneous default workspace requests, task changes, export ZIP creation, reload, account presentation, logout and second-user denial. It leaves `smoke.zip` in the fixture directory. The default case creates and archives an extra workspace. Both limited profiles expect a 402 at the cap. The demo allows three workspaces and disables attachments. Other runs verify attachment bytes.
 
 With `--static` Playwright supplies an API driver to its test page for writes. The packaged UI handles sign-in, reload and account rendering. This check covers a narrower path than manual testing of the board editor.
+
+### Custom fixture locations
+
+If the API checkout is elsewhere, set `KANBAN_SMOKE_FIXTURE_DIR` in a dedicated shell to the absolute directory containing your disposable `realm.json`. Choose this path independently of any supplied command. It becomes the only trusted fixture for both OIDC scripts until you unset it. A directory symlink is supported. You can omit the directory argument or pass the same directory before flags.
+
+```sh
+export KANBAN_SMOKE_FIXTURE_DIR=/home/developer/test-api/.community/compose
+corepack yarn smoke:local --static
+unset KANBAN_SMOKE_FIXTURE_DIR
+```
 
 ### Direct provider buttons
 

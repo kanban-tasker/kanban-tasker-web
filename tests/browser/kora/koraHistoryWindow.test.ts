@@ -228,6 +228,11 @@ for (const width of [390, 1280]) {
     const transcript = page.locator('.ai-chat-log');
 
     await transcript.getByText('Saved message 1000', { exact: true }).waitFor();
+    await transcript.focus();
+    assert.equal(await transcript.evaluate(element => element === document.activeElement), true);
+    await page.keyboard.press('Home');
+    await page.waitForFunction(() => document.querySelector('.ai-chat-log')?.scrollTop === 0,
+      undefined, { timeout: 5_000 });
 
     for (let loaded = 50; loaded < size; loaded += 50) {
       await scrollEdge(transcript, false);

@@ -3,7 +3,8 @@ import vm from 'node:vm';
 import { expect, it, vi } from 'vitest';
 
 type WorkerEvent = {
-  data?: { json: () => unknown };
+  origin?: string;
+  data?: { json: () => unknown } | { type: string };
   notification?: { close: () => void; data: { route: unknown } };
   waitUntil: (value: Promise<unknown>) => void;
 };
@@ -59,6 +60,19 @@ it('activates updated worker behavior immediately', async () => {
 
   expect(w.skipWaiting).toHaveBeenCalledOnce();
   expect(w.claim).toHaveBeenCalledOnce();
+});
+
+it('honors activation requests only from the worker origin', async () => {
+  const w = worker();
+  const data = { type: 'SKIP_WAITING' };
+
+  await w.dispatch('message', { data });
+  await w.dispatch('message', { origin: 'https://other.example', data });
+  await w.dispatch('message', { origin: 'https://qualification.example', data: { type: 'OTHER' } });
+  expect(w.skipWaiting).not.toHaveBeenCalled();
+
+  await w.dispatch('message', { origin: 'https://qualification.example', data });
+  expect(w.skipWaiting).toHaveBeenCalledOnce();
 });
 
 it('keeps fresh reminders distinct and drops expired or malformed reminder data', async () => {

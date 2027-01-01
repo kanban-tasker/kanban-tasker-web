@@ -1,7 +1,7 @@
 FROM node:24-bookworm AS build
 WORKDIR /build
 COPY package.json yarn.lock .yarnrc.yml ./
-RUN corepack enable && yarn install --immutable
+RUN corepack enable && YARN_ENABLE_SCRIPTS=false yarn install --immutable
 COPY . .
 ARG VITE_API_BASE_URL
 # These are public client identifiers. Credentials belong in the API configuration.

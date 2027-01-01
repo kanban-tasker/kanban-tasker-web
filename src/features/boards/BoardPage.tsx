@@ -573,7 +573,12 @@ export function BoardPage({
       {paged.error && paged.error !== error && paged.error !== boardReadError && !paged.retryAt && paged.error !== columnReadError && <Alert severity="error">{paged.error}</Alert>}
       {paged.error && paged.error !== error && !hasCooldownRecovery && <ScrollContinuation state={{ error: paged.error }} label="board cards" more={paged.retry} />}
       {hasCooldownRecovery && <Alert className="board-cooldown-recovery" severity="warning" role="status" action={<Button disabled={recoveryCoolingDown || isMovePending || paged.discovering || Object.values(paged.pages).some(page => page.loading)}
-        onClick={() => { if (!hasLoadedWorkspace) onRefresh(); else if (paged.error) paged.retry(); else if (columnReadError) void columnPages.more(); else void paged.refresh(); }}>
+        onClick={() => {
+          if (!hasLoadedWorkspace) void handleRefreshBoard();
+          else if (paged.error) paged.retry();
+          else if (columnReadError) void columnPages.more();
+          else void paged.refresh();
+        }}>
         {recoveryCoolingDown ? 'Waiting before retry' : 'Retry board'}
       </Button>}>{error || paged.error || columnReadError || 'Too many requests.'} {recoveryCoolingDown ? `Requests are paused briefly.${visibleTasks.length ? ' Your loaded cards are kept in place.' : ''}` : 'Retry to refresh the board.'}</Alert>}
       {conflictingRows && <Alert severity="warning" action={<Button onClick={() => void paged.refresh()}>Refresh cards</Button>}>
