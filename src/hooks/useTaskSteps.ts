@@ -43,8 +43,8 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
     completed.current = undefined;
     if (!api || !taskId || !workspaceId || !enabled) return;
     let active = true;
-    let stagedCounts: {
-      version: string; count: number; total: number; revision: number; recovery: ReturnType<ReadAppendRecovery>;
+    let stagedRead: {
+      version: string; count: number | null; total: number; revision: number; recovery: ReturnType<ReadAppendRecovery>;
     } | undefined;
     let refreshIds: Set<number> | null = null, refreshTarget = 0;
     const reader = new BoundedBoardWindow<TaskStepDto>(async (seek, signal) => {
@@ -52,7 +52,7 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
       const recovery = seek.cursor === null && seek.anchorId === undefined && seek.beforeId === undefined
         ? appendRecovery.current?.() : undefined;
       if (seek.cursor === null) {
-        stagedCounts = undefined;
+        stagedRead = undefined;
         const refreshing = seek.beforeId === undefined
           && (seek.anchorId === undefined || seek.anchorId !== previous.items.at(-1)?.id);
         refreshIds = refreshing ? new Set<number>() : null;
@@ -66,7 +66,7 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
           if (!Number.isSafeInteger(page.totalCount) || !Number.isSafeInteger(page.stepCounts?.completedCount)
             || page.totalCount! < 0 || page.stepCounts!.completedCount < 0 || page.stepCounts!.completedCount > page.totalCount!)
             throw new Error('Complete checklist counts are unavailable. Try again after the server update.');
-          if (refreshIds) stagedCounts = { version: page.collectionVersion, count: page.stepCounts!.completedCount,
+          if (refreshIds) stagedRead = { version: page.collectionVersion, count: page.stepCounts!.completedCount,
             total: page.totalCount!, revision: reader.readRevision(), recovery };
         }
         if (refreshIds) {
@@ -76,8 +76,8 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
             const pins = latest ? [latest.id, ...(latest.pinnedIds ?? [])] : [];
             // A full read can prove that the appended step awaiting verification was
             // deleted elsewhere. Partial windows and other edits keep all their pins.
-            const pending = stagedCounts?.recovery?.step;
-            const removed = pending && page.nextCursor === null && stagedCounts?.total === refreshIds.size
+            const pending = stagedRead?.recovery?.step;
+            const removed = pending && page.nextCursor === null && stagedRead?.total === refreshIds.size
               && appendRecovery.current?.()?.step === pending ? pending.id : undefined;
             if (pins.some(id => id !== removed && previous.items.some(item => item.id === id) && !refreshIds!.has(id)))
               throw new Error('The visible checklist changed. Your edits are preserved. Retry steps.');
@@ -101,16 +101,21 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
       }
     }, () => readBookmark.current(), (state, anchor) => {
       if (!active || currentKey.current !== key) return;
-      const acceptedRead = !state.loading && !state.error && stagedCounts?.version === state.collectionVersion
-        && reader.readRevision() > stagedCounts.revision ? stagedCounts : undefined;
-      if (state.accessDenied) completed.current = undefined;
-      else if (acceptedRead) {
-        const { version, count, recovery } = acceptedRead;
-        completed.current = { version, count };
-        // Cursor expiry can trigger a fresh read inside the window, without an explicit retry.
-        if (recovery && completeChecklist(state) && !state.items.some(row => row.id === recovery.step.id))
+      const acceptedRead = !state.loading && !state.error && stagedRead?.version === state.collectionVersion
+        && reader.readRevision() > stagedRead.revision ? stagedRead : undefined;
+      if (state.accessDenied) {
+        completed.current = undefined;
+        stagedRead = undefined;
+      } else if (acceptedRead) {
+        const { version, count, recovery, total } = acceptedRead;
+        if (count !== null) completed.current = { version, count };
+        // A refresh may stop at the prior window size. Carry its recovery through
+        // same-version continuations, without reapplying the first page's counts.
+        const sameWindow = !state.hasPrevious && total === state.totalCount;
+        if (recovery && sameWindow && completeChecklist(state) && !state.items.some(row => row.id === recovery.step.id))
           recovery.removed();
-        stagedCounts = undefined;
+        stagedRead = recovery && sameWindow && state.hasMore
+          ? { ...acceptedRead, count: null, revision: reader.readRevision() } : undefined;
       }
       const page = { ...state, stepCounts: completed.current ? { completedCount: completed.current.count } : null };
       // The immediately following read may batch with the receipt publication.
@@ -119,7 +124,7 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
       setResult(current => ({ key, page, restoration: anchor as StepViewport
         ?? (preserveReceiptAnchor && current?.key === key ? current.restoration : undefined) }));
       onRows(state.items);
-      if (acceptedRead) deletedId.current = undefined;
+      if (acceptedRead?.count != null) deletedId.current = undefined;
     }, 300, 50);
     controller.current = { key, window: reader };
     void reader.refresh();

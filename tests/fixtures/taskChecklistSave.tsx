@@ -18,6 +18,7 @@ const changeWorkspace = options.has('change-workspace');
 const acknowledged = deferred<void>();
 const recovery = options.get('recovery');
 const pageTurn = options.has('page-turn');
+const continuation = recovery === 'continuation';
 const readAfterAppend = recovery === 'after-append' || options.has('pinned');
 const readBeforeCompletion = recovery === 'before-completion';
 const completionAccepted = deferred<void>();
@@ -34,7 +35,7 @@ const fixture: Window['checklistSave'] = (window.checklistSave = {
   tasks: [],
   appends: [],
   updates: [],
-  saved: pageTurn ? Array.from({ length: 50 }, (_, index) => ({
+  saved: pageTurn || continuation ? Array.from({ length: continuation ? 51 : 50 }, (_, index) => ({
     id: index + 1, taskId: 7, title: 'Saved ' + index, position: index, isComplete: false,
   })) : options.has('sibling') ? [{ id: 9, taskId: 7, title: 'Sibling step', position: 0, isComplete: false }] : [],
   failures: 0,
@@ -49,6 +50,15 @@ const api = apiDouble({
     return { ...draft, id: 7 };
   },
   getStepPage: async (_id, _workspace, _cursor, _signal, _anchor, counts) => {
+    if (continuation) {
+      // The deletion, if any, precedes the refresh. Its continuation is still valid.
+      return {
+        items: _cursor ? fixture.saved.slice(50) : fixture.saved.slice(0, 50),
+        totalCount: _cursor ? null : fixture.saved.length,
+        stepCounts: _cursor ? null : { completedCount: fixture.saved.filter(step => step.isComplete).length },
+        collectionVersion: fixture.updates.length ? 'v4' : 'v1', nextCursor: _cursor ? null : 'next',
+      };
+    }
     if (recovery === 'retry-read' && counts && fixture.updates.length) {
       if ((!fixture.failures && !options.has('automatic')) || options.has('failed')) throw new Error('Checklist read unavailable');
       if (options.has('denied')) throw Object.assign(new Error('Access denied'), { status: 403 });
@@ -137,7 +147,7 @@ const api = apiDouble({
     }
 
     const step = {
-      id: fixture.saved.length + 10,
+      id: continuation ? 60 + fixture.appends.length : fixture.saved.length + 10,
       taskId,
       title,
       position: fixture.saved.length + 200,
@@ -174,6 +184,7 @@ const api = apiDouble({
     fixture.updates.push(step);
     if (!options.has('uncommitted'))
       fixture.saved = fixture.saved.map((item) => (item.id === step.id ? step : item));
+    if (continuation && options.has('deleted')) fixture.saved = fixture.saved.filter(item => item.id !== step.id);
 
     if (loseCompletion) throw new Error('Lost completion response');
     return step;

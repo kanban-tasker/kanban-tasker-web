@@ -444,6 +444,44 @@ for (const outcome of [
   });
 }
 
+for (const deleted of [true, false]) {
+  test(`Checklist same-version continuation reconciles a lost completion (deleted=${deleted})`, async ({
+    context, page, vite, origin,
+  }) => {
+    const query = '/?existing&lost-completion&recovery=continuation' + (deleted ? '&deleted' : '');
+    const errors = await openDrawer({ context, page, vite, origin }, 390, query);
+    await expect(page.getByText('50 of 51 saved steps loaded')).toBeVisible();
+    const input = page.getByRole('textbox', { name: 'New step', exact: true });
+    for (const title of ['Appended step', 'Keep draft']) {
+      await input.fill(title);
+      await input.press('Enter');
+    }
+    await page.getByRole('checkbox', { name: 'Complete step: Appended step' }).check();
+    const save = page.locator('.task-editor-save-action');
+    await save.click();
+    await page.waitForFunction(() => window.checklistSave.failures === 1);
+    const verify = page.getByRole('button', { name: 'Retry unsaved steps' });
+    const total = deleted ? 51 : 52;
+    await expect(page.getByText(`50 of ${total} saved steps loaded`)).toBeVisible();
+    await expect(verify).toBeEnabled();
+    await page.getByRole('button', { name: 'More steps', exact: true }).click();
+    await expect(page.getByText(`${total} of ${total} saved steps loaded`)).toBeVisible();
+    await expect(page.locator('.task-editor-step-row').last().getByRole('textbox')).toHaveValue('Keep draft');
+    if (!deleted) {
+      await expect(page.getByRole('checkbox', { name: 'Complete step: Appended step' })).toBeChecked();
+      await verify.click();
+    }
+    await expect(verify).toHaveCount(0);
+    await save.click();
+    await expect.poll(() => page.evaluate(() => window.checklistSave.appends)).toEqual(['Appended step', 'Keep draft']);
+    const result = await page.evaluate(() => window.checklistSave);
+    expect(result.updates).toHaveLength(1);
+    expect(result.retryMutations).toEqual([]);
+    expect(result.completionReads).toEqual(deleted ? [] : [[7, 3, 61]]);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const rename of [false, true]) {
   test(`Checklist cursor recovery confirms deletion without losing drafts (rename=${rename})`, async ({
     context, page, vite, origin,
