@@ -476,11 +476,15 @@ export function TaskDrawer({
   const displayBoardName = resolvedBoardName || contextBoardName || boardName;
   const completedSteps = stepDrafts.filter((step) => step.isComplete).length;
   const pendingSteps = stepDrafts.filter(step => !step.id);
-  // A page older than a receipt also has stale counts.
-  const staleCounts = stepTotalCount != null && stepDrafts.length - pendingSteps.length > stepTotalCount;
-  const stepProgress = !staleCounts && stepTotalCount != null && stepCompletedCount != null
+  // A page can include an append but predate its verified completion. Count
+  // the displayed rows only when they cover the whole server checklist.
+  const savedRows = stepDrafts.length - pendingSteps.length;
+  const staleCounts = stepTotalCount != null && savedRows > stepTotalCount;
+  const wholeChecklist = !canLoadPreviousSteps && !canLoadMoreSteps && stepTotalCount != null
+    && savedRows >= stepTotalCount;
+  const stepProgress = !wholeChecklist && stepTotalCount != null && stepCompletedCount != null
     ? `${stepCompletedCount + pendingSteps.filter(step => step.isComplete).length}/${stepTotalCount + pendingSteps.length}`
-    : !staleCounts && onLoadMoreSteps && draft?.id ? 'Loading counts' : `${completedSteps}/${stepDrafts.length}`;
+    : !wholeChecklist && onLoadMoreSteps && draft?.id ? 'Loading counts' : `${completedSteps}/${stepDrafts.length}`;
   const metadataControlsDisabled = isMetadataLoading || Boolean(metadataError);
   const boardSelectValue = draft && boards.some((board) => board.id === draft.boardId) ? draft.boardId : '';
   const columnSelectValue = draft && columns.some((column) => column.columnName === draft.category) ? draft.category : '';

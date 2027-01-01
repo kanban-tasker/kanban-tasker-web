@@ -279,6 +279,36 @@ for (const width of [390, 1280]) {
   }
 }
 
+for (const committed of [true, false]) {
+  test(`Checklist progress follows the verified completion after a failed refresh (committed=${committed})`, async ({
+    context, page, vite, origin,
+  }) => {
+    const query = '/?lost-completion&recovery=after-append' + (committed ? '' : '&uncommitted');
+    const errors = await openDrawer({ context, page, vite, origin }, 390, query);
+    const add = page.getByRole('textbox', { name: 'New step', exact: true });
+    for (const title of ['Verify receipt', 'Pending draft']) {
+      await add.fill(title);
+      await add.press('Enter');
+    }
+    const checkbox = page.getByRole('checkbox', { name: 'Complete step: Verify receipt' });
+    await checkbox.check();
+    await page.locator('.task-editor-save-action').click();
+    await page.waitForFunction(() => window.checklistSave.failures === 1);
+    const retry = page.getByRole('button', { name: 'Retry unsaved steps' });
+    await retry.click();
+    await expect(retry).toHaveCount(0);
+    await expect(checkbox).toBeChecked({ checked: committed });
+    const steps = page.locator('.task-editor-steps');
+    await expect(steps.getByText(committed ? '1/2' : '0/2', { exact: true })).toBeVisible();
+    const result = await page.evaluate(() => window.checklistSave);
+    expect(result.completionReads).toEqual([[7, 3, 10]]);
+    expect(result.appends).toEqual(['Verify receipt']);
+    expect(result.updates).toHaveLength(1);
+    expect(result.retryMutations).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const recovery of ['conflict', 'missing', 'no-page', 'failed', 'throttled', 'cooldown']) {
   test(`Post-failure checklist refresh reconciles a deleted append (${recovery})`, async ({
     context, page, vite, origin,

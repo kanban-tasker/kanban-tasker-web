@@ -17,6 +17,7 @@ const loseCompletion = options.has('lost-completion');
 const changeWorkspace = options.has('change-workspace');
 const acknowledged = deferred<void>();
 const recovery = options.get('recovery');
+const readAfterAppend = recovery === 'after-append';
 const initialRead = deferred<void>();
 const ignoreRows = () => {};
 const earlyPage = options.has('early-page');
@@ -43,6 +44,12 @@ const api = apiDouble({
     return { ...draft, id: 7 };
   },
   getStepPage: async (_id, _workspace, _cursor, _signal, _anchor, counts) => {
+    if (readAfterAppend && counts) {
+      // The initial drawer read lands between append and completion. Only the
+      // owned-step lookup succeeds after the completion response is lost.
+      if (fixture.updates.length) throw new Error('Checklist read unavailable');
+      await pageRead.promise;
+    }
     if (recovery && counts) {
       const initial = !fixture.appends.length;
       if ((initial && recovery === 'no-page') || (!initial && recovery === 'failed'))
@@ -50,7 +57,7 @@ const api = apiDouble({
       if ((initial && recovery === 'cooldown') || (!initial && recovery === 'throttled'))
         throw Object.assign(new Error('Checklist read throttled'), { status: 429 });
     }
-    if (recovery && !counts) await initialRead.promise;
+    if (recovery && !counts && !readAfterAppend) await initialRead.promise;
     // Wait for React to commit the new task ID before completing the append.
     if (loseCompletion) await acknowledged.promise;
     return {
@@ -91,6 +98,10 @@ const api = apiDouble({
     };
 
     fixture.saved.push(step);
+    if (readAfterAppend) {
+      pageRead.resolve([...fixture.saved]);
+      await initialRead.promise;
+    }
     if (earlyPage) {
       pageRead.resolve([...fixture.saved]);
       await pageRendered.promise;
