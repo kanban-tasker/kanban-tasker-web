@@ -344,6 +344,106 @@ for (const committed of [true, false]) {
   });
 }
 
+for (const trigger of ['automatic', 'sibling']) {
+test(`An existing task can save its remaining draft after the ${trigger} refresh confirms deletion`, async ({
+  context, page, vite, origin,
+}) => {
+  const query = '/?existing&lost-completion&recovery=retry-read&deleted&' + trigger;
+  const errors = await openDrawer({ context, page, vite, origin }, 390, query);
+  const sibling = trigger === 'sibling';
+  await expect(page.getByText(sibling ? '1 of 1 saved steps loaded' : '0 of 0 saved steps loaded')).toBeVisible();
+  const add = page.getByRole('textbox', { name: 'New step', exact: true });
+  for (const title of ['Removed step', 'Remaining draft']) {
+    await add.fill(title);
+    await add.press('Enter');
+  }
+  const rows = page.locator('.task-editor-step-row');
+  await page.getByRole('checkbox', { name: 'Complete step: Removed step' }).check();
+  const save = page.locator('.task-editor-save-action');
+  await save.click();
+  await page.waitForFunction(() => window.checklistSave.failures === 1);
+  if (sibling) {
+    await expect(page.getByRole('button', { name: 'Retry steps', exact: true })).toBeEnabled();
+    await page.getByRole('checkbox', { name: 'Complete step: Sibling step' }).check();
+  }
+  await expect(rows).toHaveCount(sibling ? 2 : 1);
+  await expect(rows.last().getByRole('textbox')).toHaveValue('Remaining draft');
+  await expect(page.getByRole('button', { name: 'Retry steps', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry unsaved steps' })).toHaveCount(0);
+  await save.click();
+  await expect.poll(() => page.evaluate(() => window.checklistSave.saved.map(step => step.title)))
+    .toEqual(sibling ? ['Sibling step', 'Remaining draft'] : ['Remaining draft']);
+  const result = await page.evaluate(() => window.checklistSave);
+  expect(result.tasks).toEqual([7, 7]);
+  expect(result.appends).toEqual(['Removed step', 'Remaining draft']);
+  expect(result.updates).toHaveLength(1);
+  expect(result.completionReads).toEqual([]);
+  expect(result.retryMutations).toEqual(sibling ? ['completion'] : []);
+  expect(errors).toEqual([]);
+});
+}
+
+for (const outcome of [
+  'deleted', 'present', 'partial', 'failed', 'denied',
+  'deleted&pinned', 'partial&pinned', 'title&pinned&deleted', 'title&deleted',
+]) {
+  test(`Checklist retry after a failed recovery read (${outcome})`, async ({
+    context, page, vite, origin,
+  }) => {
+    const query = '/?lost-completion&recovery=retry-read&' + outcome;
+    const errors = await openDrawer({ context, page, vite, origin }, 390, query);
+    const add = page.getByRole('textbox', { name: 'New step', exact: true });
+    for (const title of ['Saved step', 'Keep draft']) {
+      await add.fill(title);
+      await add.press('Enter');
+    }
+    const rows = page.locator('.task-editor-step-row');
+    await rows.first().getByRole('checkbox').check();
+    const save = page.locator('.task-editor-save-action');
+    await save.click();
+    await page.waitForFunction(() => window.checklistSave.failures === 1);
+    const verify = page.getByRole('button', { name: 'Retry unsaved steps' });
+    await expect(verify).toBeEnabled();
+    const hasTitleDraft = outcome.startsWith('title');
+    if (hasTitleDraft) await rows.first().getByRole('textbox').fill('New title draft');
+    await page.getByRole('button', { name: 'Retry steps', exact: true }).click();
+    await expect(rows.last().getByRole('textbox')).toHaveValue('Keep draft');
+    await expect(rows.last()).not.toHaveAttribute('data-step-id');
+    const deleted = outcome.startsWith('deleted');
+    if (deleted) {
+      await expect(page.getByText('0 of 0 saved steps loaded')).toBeVisible();
+      await expect(verify).toHaveCount(0);
+      await save.click();
+      await expect.poll(() => page.evaluate(() => window.checklistSave.appends)).toEqual(['Saved step', 'Keep draft']);
+      expect(await page.evaluate(() => window.checklistSave.tasks)).toEqual([0, 7]);
+    } else if (hasTitleDraft) {
+      await verify.click();
+      await expect(page.getByText('Owned step not found', { exact: true })).toBeVisible();
+      await expect(rows.first().getByRole('textbox')).toHaveValue('New title draft');
+      await expect(verify).toBeEnabled();
+    } else {
+      if (outcome === 'partial') await expect(page.getByText('1 of 2 saved steps loaded')).toBeVisible();
+      if (outcome === 'partial&pinned') {
+        await expect(page.getByText('1 of 1 saved steps loaded')).toBeVisible();
+        await expect(rows.first().getByRole('textbox')).toHaveValue('Saved step');
+      }
+      if (outcome === 'denied') {
+        await expect(rows).toHaveCount(1);
+        await expect(verify).toBeDisabled();
+      } else {
+        await expect(verify).toBeEnabled();
+        await verify.click();
+        await expect(verify).toHaveCount(0);
+      }
+    }
+    const result = await page.evaluate(() => window.checklistSave);
+    expect(result.completionReads).toEqual(deleted || outcome === 'denied' ? [] : [[7, 3, 10]]);
+    expect(result.retryMutations).toEqual([]);
+    expect(result.updates).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const recovery of ['conflict', 'missing', 'no-page', 'failed', 'throttled', 'cooldown']) {
   test(`Post-failure checklist refresh reconciles a deleted append (${recovery})`, async ({
     context, page, vite, origin,

@@ -17,7 +17,7 @@ const loseCompletion = options.has('lost-completion');
 const changeWorkspace = options.has('change-workspace');
 const acknowledged = deferred<void>();
 const recovery = options.get('recovery');
-const readAfterAppend = recovery === 'after-append';
+const readAfterAppend = recovery === 'after-append' || options.has('pinned');
 const readBeforeCompletion = recovery === 'before-completion';
 const completionAccepted = deferred<void>();
 const initialRead = deferred<void>();
@@ -33,7 +33,7 @@ const fixture: Window['checklistSave'] = (window.checklistSave = {
   tasks: [],
   appends: [],
   updates: [],
-  saved: [],
+  saved: options.has('sibling') ? [{ id: 9, taskId: 7, title: 'Sibling step', position: 0, isComplete: false }] : [],
   failures: 0,
   completionReads: [],
   retryMutations: [],
@@ -46,6 +46,19 @@ const api = apiDouble({
     return { ...draft, id: 7 };
   },
   getStepPage: async (_id, _workspace, _cursor, _signal, _anchor, counts) => {
+    if (recovery === 'retry-read' && counts && fixture.updates.length) {
+      if ((!fixture.failures && !options.has('automatic')) || options.has('failed')) throw new Error('Checklist read unavailable');
+      if (options.has('denied')) throw Object.assign(new Error('Access denied'), { status: 403 });
+      if (options.has('partial')) return {
+        items: [{ id: 20, taskId: 7, title: 'Other step', position: 0, isComplete: false }],
+        totalCount: 2, stepCounts: { completedCount: 1 }, collectionVersion: 'v3', nextCursor: 'next',
+      };
+      if (options.has('deleted')) {
+        fixture.saved = fixture.saved.filter(step => step.id === 9);
+        return { items: [...fixture.saved], totalCount: fixture.saved.length,
+          stepCounts: { completedCount: fixture.saved.filter(step => step.isComplete).length }, collectionVersion: 'v3', nextCursor: null };
+      }
+    }
     if (readBeforeCompletion) {
       // The drawer captures the append before the completion, but receives the
       // snapshot only after the save has acknowledged the completion.
@@ -93,7 +106,7 @@ const api = apiDouble({
     if (options.has('throttled') && fixture.completionReads.length === 1)
       throw Object.assign(new Error('Read throttled'), { status: 429 });
     const step = fixture.saved.find(item => item.id === stepId && item.taskId === taskId);
-    if (!step) throw new Error('Owned step not found');
+    if (!step) throw Object.assign(new Error('Owned step not found'), { status: 404 });
     return step;
   },
   getListsPage: async () => ({ items: [], nextCursor: null, collectionVersion: 'v1', totalCount: 0 }),
@@ -157,7 +170,7 @@ const api = apiDouble({
 
 function Harness() {
   const [task, setTask] = useState<TaskDto>(
-    taskFixture({ id: 0, boardId: 22, title: 'Checkpoint task', description: '', tags: '' }),
+    taskFixture({ id: options.has('existing') ? 7 : 0, boardId: 22, title: 'Checkpoint task', description: '', tags: '' }),
   );
   const [steps, setSteps] = useState<TaskStepDto[]>([]);
   const [busy, setBusy] = useState(false);
@@ -188,6 +201,14 @@ function Harness() {
       workspaceId={changeWorkspace && task.id === 7 ? 4 : 3}
       onSaveStep={async (step, _anchor, mutation) => {
         fixture.retryMutations.push(mutation.kind);
+        if (options.has('sibling') && step.id === 9) {
+          const owner = taskSteps.capture();
+          const release = owner?.holdReads();
+          fixture.saved = fixture.saved.map(item => item.id === step.id ? step : item);
+          taskSteps.acknowledge(step, false, owner, _anchor);
+          release?.();
+          await taskSteps.refresh(_anchor, owner);
+        }
         return step;
       }}
       task={task}
@@ -202,6 +223,7 @@ function Harness() {
       canLoadMoreSteps={page?.hasMore}
       canLoadPreviousSteps={page?.hasPrevious}
       onStepViewportReader={taskSteps.bindViewport}
+      onLoadMoreSteps={recovery ? taskSteps.more : undefined}
       isBusy={busy}
       boards={[{ id: 22, name: 'Board' }]}
       columnsByBoard={new Map([[22, [columnFixture({ id: 1, boardId: 22 })]]])}
