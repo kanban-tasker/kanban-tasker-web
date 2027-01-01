@@ -471,22 +471,26 @@ export function TaskDrawer({
   }, [task?.id, open, api, workspaceId, stepScope]);
 
   useEffect(() => {
-    // A new task's first read may predate its appends. Keep acknowledged rows
-    // after that snapshot, without pinning them across later paging or access loss.
-    const retainAppends = savingMode === 'new' && !stepsAccessDenied && !canLoadMoreSteps && !canLoadPreviousSteps;
-    const received = retainAppends ? new Map(stepEdits.appended) : undefined;
+    // The first read can predate appends even for an existing task. Keep receipts
+    // through that save, without pinning them across paging or access loss.
+    const wholeWindow = !stepsAccessDenied && !canLoadMoreSteps && !canLoadPreviousSteps;
+    const received = savingMode && wholeWindow ? new Map(stepEdits.appended) : undefined;
     const missing = new Set(received?.keys());
-    // A title typed after the lost response may be newer than every loaded page.
+    // A partial page may have evicted the row while the newer title was retained.
     const pending = stepEdits.unverifiedAppend;
-    if (!stepsAccessDenied && !canLoadPreviousSteps && !canLoadMoreSteps && pending
-      && stepEdits.uncertain.has(pending.id) && stepEdits.titles.has(pending.id)) missing.add(pending.id);
+    const titleDraft = wholeWindow && pending && stepEdits.uncertain.has(pending.id)
+      && stepEdits.titles.has(pending.id) && !steps.some(step => step.id === pending.id)
+      ? editedSteps.current.get(pending.id) : undefined;
+    if (titleDraft) missing.delete(titleDraft.id);
     for (const step of steps) missing.delete(step.id);
     setStepDrafts(current => [
       ...steps.map(step => {
         const completion = received?.get(step.id);
         return editedSteps.current.get(step.id) ?? (completion ? { ...step, ...completion } : step);
       }),
-      ...current.filter(step => !step.id || missing.has(step.id)),
+      ...current.filter(step => missing.has(step.id)),
+      ...(titleDraft ? [titleDraft] : []),
+      ...current.filter(step => !step.id),
     ]);
   }, [steps]);
 
@@ -591,8 +595,7 @@ export function TaskDrawer({
         },
         stepSaved: (original, saved, needsUpdate) => {
           if (stepOwner.current.edits !== stepEdits) return;
-          // Both new and existing tasks need append receipts for failure recovery.
-          // Only a new task overlays its separate completion on the initial page.
+          // A separate completion receipt supersedes the initial page's checkbox.
           const confirmed = stepEdits.appended.has(saved.id) && !needsUpdate;
           stepEdits.appended.set(saved.id, confirmed
             ? { isComplete: saved.isComplete, completedAt: saved.completedAt } : undefined);

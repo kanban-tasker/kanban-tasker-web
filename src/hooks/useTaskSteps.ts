@@ -8,6 +8,11 @@ import { agendaChecklistFor } from '../features/agenda/AgendaChecklistCoordinato
 export type StepViewport = BoardWindowBookmark & { inputVersion: number };
 export type ReadAppendRecovery = () => { step: TaskStepDto; removed: () => void } | undefined;
 
+function completeChecklist(page: BoardWindowState<TaskStepDto>) {
+  return page.loaded && !page.loading && !page.error && !page.hasPrevious && !page.hasMore
+    && page.totalCount === page.items.length;
+}
+
 /** Discovery is bounded; the drawer separately owns edits, pending adds and unknown acknowledgements. */
 export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId: number,
   enabled: boolean, onRows: (rows: TaskStepDto[]) => void) {
@@ -38,13 +43,18 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
     completed.current = undefined;
     if (!api || !taskId || !workspaceId || !enabled) return;
     let active = true;
-    let stagedCounts: { version: string; count: number } | undefined;
+    let stagedCounts: {
+      version: string; count: number; total: number; revision: number; recovery: ReturnType<ReadAppendRecovery>;
+    } | undefined;
     let refreshIds: Set<number> | null = null, refreshTarget = 0;
     const reader = new BoundedBoardWindow<TaskStepDto>(async (seek, signal) => {
       const previous = reader.snapshot();
-      const pending = appendRecovery.current?.()?.step;
+      const recovery = seek.cursor === null && seek.anchorId === undefined && seek.beforeId === undefined
+        ? appendRecovery.current?.() : undefined;
       if (seek.cursor === null) {
-        const refreshing = seek.beforeId === undefined && (!previous.loaded || seek.anchorId !== previous.items.at(-1)?.id);
+        stagedCounts = undefined;
+        const refreshing = seek.beforeId === undefined
+          && (seek.anchorId === undefined || seek.anchorId !== previous.items.at(-1)?.id);
         refreshIds = refreshing ? new Set<number>() : null;
         refreshTarget = Math.min(300, previous.items.length);
       }
@@ -56,7 +66,8 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
           if (!Number.isSafeInteger(page.totalCount) || !Number.isSafeInteger(page.stepCounts?.completedCount)
             || page.totalCount! < 0 || page.stepCounts!.completedCount < 0 || page.stepCounts!.completedCount > page.totalCount!)
             throw new Error('Complete checklist counts are unavailable. Try again after the server update.');
-          if (refreshIds) stagedCounts = { version: page.collectionVersion, count: page.stepCounts!.completedCount };
+          if (refreshIds) stagedCounts = { version: page.collectionVersion, count: page.stepCounts!.completedCount,
+            total: page.totalCount!, revision: reader.readRevision(), recovery };
         }
         if (refreshIds) {
           page.items.forEach(item => refreshIds!.add(item.id));
@@ -65,8 +76,9 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
             const pins = latest ? [latest.id, ...(latest.pinnedIds ?? [])] : [];
             // A full read can prove that the appended step awaiting verification was
             // deleted elsewhere. Partial windows and other edits keep all their pins.
-            const removed = pending && seek.cursor === null && seek.anchorId === undefined && page.nextCursor === null
-              && page.totalCount === page.items.length && appendRecovery.current?.()?.step === pending ? pending.id : undefined;
+            const pending = stagedCounts?.recovery?.step;
+            const removed = pending && page.nextCursor === null && stagedCounts?.total === refreshIds.size
+              && appendRecovery.current?.()?.step === pending ? pending.id : undefined;
             if (pins.some(id => id !== removed && previous.items.some(item => item.id === id) && !refreshIds!.has(id)))
               throw new Error('The visible checklist changed. Your edits are preserved. Retry steps.');
           }
@@ -89,10 +101,15 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
       }
     }, () => readBookmark.current(), (state, anchor) => {
       if (!active || currentKey.current !== key) return;
-      const acceptedRead = !state.loading && !state.error && stagedCounts?.version === state.collectionVersion;
+      const acceptedRead = !state.loading && !state.error && stagedCounts?.version === state.collectionVersion
+        && reader.readRevision() > stagedCounts.revision ? stagedCounts : undefined;
       if (state.accessDenied) completed.current = undefined;
       else if (acceptedRead) {
-        completed.current = stagedCounts;
+        const { version, count, recovery } = acceptedRead;
+        completed.current = { version, count };
+        // Cursor expiry can trigger a fresh read inside the window, without an explicit retry.
+        if (recovery && completeChecklist(state) && !state.items.some(row => row.id === recovery.step.id))
+          recovery.removed();
         stagedCounts = undefined;
       }
       const page = { ...state, stepCounts: completed.current ? { completedCount: completed.current.count } : null };
@@ -116,18 +133,13 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
   const owned = () => controller.current?.key === currentKey.current ? controller.current.window : null;
   const refreshAndRead = useCallback(async (anchor?: ViewportAnchor, owner = owned()) => {
     if (!owner || owner !== owned()) return;
-    const pending = appendRecovery.current?.();
     const revision = owner.readRevision();
     fallbackAnchor.current = anchor;
     await owner.refresh();
     // A failed or skipped read can leave an older, apparently complete snapshot.
     if (owner !== owned() || owner.readRevision() <= revision) return;
     const page = owner.snapshot();
-    if (!page.loaded || page.loading || page.error || page.hasPrevious || page.hasMore
-      || page.totalCount !== page.items.length) return;
-    // A retry or an unrelated edit can supply the first complete read after a lost response.
-    if (pending && !page.items.some(row => row.id === pending.step.id)) pending.removed();
-    return page.items;
+    if (completeChecklist(page)) return page.items;
   }, []);
   const refresh = useCallback(async (anchor?: ViewportAnchor, owner = owned()) => {
     await refreshAndRead(anchor, owner);

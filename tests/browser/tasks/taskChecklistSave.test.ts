@@ -179,14 +179,14 @@ for (const width of [390, 1280]) {
     expect(errors).toEqual([]);
   });
 
-  for (const partial of [false, true]) {
-    test(`Stale checklist page preserves acknowledged appends (partial=${partial}, ${width})`, async ({
+  for (const snapshot of ['empty', 'partial', 'existing']) {
+    test(`Stale checklist page preserves acknowledged appends (${snapshot}, ${width})`, async ({
       context, page, vite, origin,
     }) => {
-      const query = '/?lost-completion&stale-page' + (partial ? '&partial' : '');
+      const query = '/?lost-completion&stale-page&' + snapshot;
       const errors = await openDrawer({ context, page, vite, origin }, width, query);
       const add = page.getByRole('textbox', { name: 'New step', exact: true });
-      const titles = partial ? ['Same name', 'Middle', 'Same name', 'Last'] : ['Same name', 'Same name'];
+      const titles = snapshot === 'partial' ? ['Same name', 'Middle', 'Same name', 'Last'] : ['Same name', 'Same name'];
       for (const title of titles) {
         await add.fill(title);
         await add.press('Enter');
@@ -219,7 +219,7 @@ for (const width of [390, 1280]) {
       await save.click();
       await checkRows(titles.length);
       const result = await page.evaluate(() => window.checklistSave);
-      expect(result.tasks).toEqual([0, 7]);
+      expect(result.tasks).toEqual([snapshot === 'existing' ? 7 : 0, 7]);
       expect(result.appends).toEqual(titles);
       expect(result.updates).toHaveLength(1);
       expect(result.completionReads).toEqual([[7, 3, 10 + index]]);
@@ -280,7 +280,7 @@ for (const width of [390, 1280]) {
 }
 
 for (const width of [390, 1280]) {
-  for (const recovery of ['failed', 'denied', 'newer']) {
+  for (const recovery of ['failed', 'denied', 'newer', 'existing&failed', 'existing&newer', 'existing&denied']) {
     test(`Late initial checklist page after a confirmed completion (${recovery}, ${width})`, async ({
       context, page, vite, origin,
     }) => {
@@ -301,10 +301,10 @@ for (const width of [390, 1280]) {
       expect(result.appends).toEqual(['First saved', 'Second pending']);
       expect(result.retryMutations).toEqual([]);
       await expect(page.locator('.task-editor-step-row').last().getByRole('textbox')).toHaveValue('Second pending');
-      if (recovery === 'denied') {
+      if (recovery.endsWith('denied')) {
         await expect(checkbox).toHaveCount(0);
       } else {
-        const completed = recovery !== 'newer';
+        const completed = !recovery.endsWith('newer');
         expect(result.saved.map(step => step.isComplete)).toEqual([completed]);
         await expect(checkbox).toBeChecked({ checked: completed });
         await expect(page.locator('.task-editor-steps').getByText(completed ? '1/2' : '0/2', { exact: true })).toBeVisible();
@@ -440,6 +440,47 @@ for (const outcome of [
     expect(result.completionReads).toEqual(deleted || outcome === 'denied' ? [] : [[7, 3, 10]]);
     expect(result.retryMutations).toEqual([]);
     expect(result.updates).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const rename of [false, true]) {
+  test(`Checklist cursor recovery confirms deletion without losing drafts (rename=${rename})`, async ({
+    context, page, vite, origin,
+  }) => {
+    const query = '/?existing&lost-completion&recovery=retry-read&page-turn';
+    const errors = await openDrawer({ context, page, vite, origin }, 390, query);
+    await expect(page.getByText('50 of 50 saved steps loaded')).toBeVisible();
+    const add = page.getByRole('textbox', { name: 'New step', exact: true });
+    for (const title of ['Appended step', 'Keep draft']) {
+      await add.fill(title);
+      await add.press('Enter');
+    }
+    await page.getByRole('checkbox', { name: 'Complete step: Appended step' }).check();
+    const save = page.locator('.task-editor-save-action');
+    await save.click();
+    const row = page.locator('[data-step-id="60"]');
+    const verify = page.getByRole('button', { name: 'Retry unsaved steps' });
+    await expect(verify).toBeEnabled();
+    if (rename) await row.getByRole('textbox').fill('New title draft');
+    await page.getByRole('button', { name: 'Retry steps', exact: true }).click();
+    await expect(page.getByText('50 of 51 saved steps loaded')).toBeVisible();
+    await expect(verify).toBeEnabled();
+    await page.getByRole('button', { name: 'More steps', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'More steps', exact: true })).toHaveCount(0);
+    await expect(page.locator('.task-editor-step-row').last().getByRole('textbox')).toHaveValue('Keep draft');
+    if (rename) {
+      await expect(row.getByRole('textbox')).toHaveValue('New title draft');
+      await expect(verify).toBeEnabled();
+    } else {
+      await expect(verify).toHaveCount(0);
+      await save.click();
+      await expect.poll(() => page.evaluate(() => window.checklistSave.appends)).toEqual(['Appended step', 'Keep draft']);
+    }
+    const result = await page.evaluate(() => window.checklistSave);
+    expect(result.updates).toHaveLength(1);
+    expect(result.retryMutations).toEqual([]);
+    expect(result.completionReads).toEqual([]);
     expect(errors).toEqual([]);
   });
 }

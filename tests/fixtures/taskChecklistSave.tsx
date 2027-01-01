@@ -17,6 +17,7 @@ const loseCompletion = options.has('lost-completion');
 const changeWorkspace = options.has('change-workspace');
 const acknowledged = deferred<void>();
 const recovery = options.get('recovery');
+const pageTurn = options.has('page-turn');
 const readAfterAppend = recovery === 'after-append' || options.has('pinned');
 const readBeforeCompletion = recovery === 'before-completion';
 const completionAccepted = deferred<void>();
@@ -33,7 +34,9 @@ const fixture: Window['checklistSave'] = (window.checklistSave = {
   tasks: [],
   appends: [],
   updates: [],
-  saved: options.has('sibling') ? [{ id: 9, taskId: 7, title: 'Sibling step', position: 0, isComplete: false }] : [],
+  saved: pageTurn ? Array.from({ length: 50 }, (_, index) => ({
+    id: index + 1, taskId: 7, title: 'Saved ' + index, position: index, isComplete: false,
+  })) : options.has('sibling') ? [{ id: 9, taskId: 7, title: 'Sibling step', position: 0, isComplete: false }] : [],
   failures: 0,
   completionReads: [],
   retryMutations: [],
@@ -49,6 +52,15 @@ const api = apiDouble({
     if (recovery === 'retry-read' && counts && fixture.updates.length) {
       if ((!fixture.failures && !options.has('automatic')) || options.has('failed')) throw new Error('Checklist read unavailable');
       if (options.has('denied')) throw Object.assign(new Error('Access denied'), { status: 403 });
+      if (pageTurn) {
+        if (_cursor) {
+          fixture.saved = fixture.saved.slice(0, 50);
+          throw Object.assign(new Error('Checklist changed'), { status: 409, code: 'paging_collection_changed' });
+        }
+        const more = fixture.saved.length > 50;
+        return { items: fixture.saved.slice(0, 50), totalCount: fixture.saved.length,
+          stepCounts: { completedCount: Number(more) }, collectionVersion: more ? 'v3' : 'v4', nextCursor: more ? 'next' : null };
+      }
       if (options.has('partial')) return {
         items: [{ id: 20, taskId: 7, title: 'Other step', position: 0, isComplete: false }],
         totalCount: 2, stepCounts: { completedCount: 1 }, collectionVersion: 'v3', nextCursor: 'next',
