@@ -55,6 +55,7 @@ const reminderOptions = [
 ] as const;
 
 type StepMutation = { kind: 'completion' } | { kind: 'title'; expectedTitle: string };
+type PendingVerification = StepVerification & { confirmedRemoved?: boolean };
 
 function createStepEdits() {
   return {
@@ -62,7 +63,7 @@ function createStepEdits() {
     recoveringAppend: undefined as TaskStepDto | undefined,
     verified: new Map<number, { row: TaskStepDto; attempt: StepVerification }>(),
     unavailable: new Set<number>(),
-    titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Map<number, StepVerification>(),
+    titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Map<number, PendingVerification>(),
     previous: new Map<number, TaskStepDto>(), failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>(),
   };
 }
@@ -373,7 +374,7 @@ export function TaskDrawer({
       if (!current()) return;
       if (stepEdits.titles.has(step.id)) {
         // Keep the draft retryable, but invalidate any read started before this removal.
-        stepEdits.uncertain.set(step.id, {});
+        stepEdits.uncertain.set(step.id, { confirmedRemoved: true });
         stepEdits.conflicts.delete(step.id);
         stepEdits.unavailable.add(step.id);
         setStepLocalError('The step is no longer in the checklist. Your edited title is still here.');
@@ -550,17 +551,23 @@ export function TaskDrawer({
   const columns = useMemo(() => (draft ? columnsByBoard.get(draft.boardId) ?? [] : []), [columnsByBoard, draft]);
   const boardName = boards.find((board) => board.id === draft?.boardId)?.name ?? '';
   const displayBoardName = resolvedBoardName || contextBoardName || boardName;
-  const completedSteps = stepDrafts.filter((step) => step.isComplete).length;
+  // A complete read can prove removal while the title stays visible for recovery.
+  // A missing page or failed lookup alone cannot invalidate a saved append.
+  const progressSteps = stepEdits.uncertain.size === 0 ? stepDrafts : stepDrafts.filter(step => {
+    const verification = stepEdits.uncertain.get(step.id);
+    return !verification?.confirmedRemoved || verification.hasAcceptedRow;
+  });
+  const completedSteps = progressSteps.filter(step => step.isComplete).length;
   const pendingSteps = stepDrafts.filter(step => !step.id);
   // A page can include an append but predate its verified completion. Count
   // the displayed rows only when they cover the whole server checklist.
-  const savedRows = stepDrafts.length - pendingSteps.length;
+  const savedRows = progressSteps.length - pendingSteps.length;
   const staleCounts = stepTotalCount != null && savedRows > stepTotalCount;
   const wholeChecklist = !canLoadPreviousSteps && !canLoadMoreSteps && stepTotalCount != null
     && savedRows >= stepTotalCount;
   const stepProgress = !wholeChecklist && stepTotalCount != null && stepCompletedCount != null
     ? `${stepCompletedCount + pendingSteps.filter(step => step.isComplete).length}/${stepTotalCount + pendingSteps.length}`
-    : !wholeChecklist && onLoadMoreSteps && draft?.id ? 'Loading counts' : `${completedSteps}/${stepDrafts.length}`;
+    : !wholeChecklist && onLoadMoreSteps && draft?.id ? 'Loading counts' : `${completedSteps}/${progressSteps.length}`;
   const metadataControlsDisabled = isMetadataLoading || Boolean(metadataError);
   const boardSelectValue = draft && boards.some((board) => board.id === draft.boardId) ? draft.boardId : '';
   const columnSelectValue = draft && columns.some((column) => column.columnName === draft.category) ? draft.category : '';
@@ -769,7 +776,10 @@ export function TaskDrawer({
     // read, while removal or discard invalidates even a late error.
     // Keep the last accepted display on failure, but never reuse an old
     // response as proof for a new retry.
-    const verification: StepVerification = { hasAcceptedRow: prior?.hasAcceptedRow };
+    const verification: PendingVerification = {
+      hasAcceptedRow: prior?.hasAcceptedRow,
+      confirmedRemoved: prior?.confirmedRemoved,
+    };
     const verificationSuperseded = () => stepEdits.uncertain.get(step.id) !== verification;
     stepEdits.pending.add(step.id);
     setStepLocalError('');

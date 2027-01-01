@@ -533,12 +533,16 @@ for (const outcome of [
     } else if (hasTitleDraft) {
       await expect(page.getByRole('button', { name: 'Discard local edit' })).toBeVisible();
       await expect(rows.first().getByRole('textbox')).toHaveValue('New title draft');
+      const progress = page.locator('.task-editor-steps').getByText('0/1', { exact: true });
+      await expect(progress).toBeVisible();
       await verify.click();
       await expect(page.getByText('Owned step not found', { exact: true })).toBeVisible();
       await expect(rows.first().getByRole('textbox')).toHaveValue('New title draft');
+      await expect(progress).toBeVisible();
       await expect(verify).toBeEnabled();
       await page.getByRole('button', { name: 'Discard local edit' }).click();
       await expect(rows).toHaveCount(1);
+      await expect(progress).toBeVisible();
       await expect(rows.first().getByRole('textbox')).toHaveValue('Keep draft');
       await expect(verify).toHaveCount(0);
       await save.click();
@@ -606,6 +610,34 @@ for (const deleted of [true, false]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('A failed lookup alone keeps a checked append in the progress count', async ({ context, page, vite, origin }) => {
+  const errors = await openDrawer({ context, page, vite, origin }, 390,
+    '/?existing&recovery=retry-read&sibling&lost-completion&missing-once');
+  await expect(page.getByText('1 of 1 saved steps loaded')).toBeVisible();
+  const add = page.getByRole('textbox', { name: 'New step', exact: true });
+  for (const title of ['Saved step', 'Keep draft']) {
+    await add.fill(title);
+    await add.press('Enter');
+  }
+  await page.getByRole('checkbox', { name: 'Complete step: Saved step' }).check();
+  await page.locator('.task-editor-save-action').click();
+  const retry = page.getByRole('button', { name: 'Retry unsaved steps' });
+  await expect(retry).toBeEnabled();
+  const title = page.locator('[data-step-id="11"]').getByRole('textbox');
+  await title.fill('New title draft');
+  await retry.click();
+  const discard = page.getByRole('button', { name: 'Discard local edit' });
+  await expect(discard).toBeEnabled();
+  const progress = page.locator('.task-editor-steps').getByText('1/3', { exact: true });
+  await expect(progress).toBeVisible();
+  await retry.click();
+  await expect(discard).toHaveCount(0);
+  await expect(progress).toBeVisible();
+  await expect(title).toHaveValue('New title draft');
+  expect(await page.evaluate(() => window.checklistSave.appends)).toEqual(['Saved step']);
+  expect(errors).toEqual([]);
+});
 
 for (const discard of [false, true]) {
   test(`A failed owned-step read after a partial page never implies deletion (discard=${discard})`, async ({
