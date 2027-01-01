@@ -386,6 +386,8 @@ test(`An existing task can save its remaining draft after the ${trigger} refresh
 for (const outcome of [
   'deleted', 'present', 'partial', 'failed', 'denied',
   'deleted&pinned', 'partial&pinned', 'title&pinned&deleted', 'title&deleted',
+  'title&deleted&hold-first', 'title&deleted&hold-first&throttled', 'deleted&hold-first',
+  'title&deleted&hold-first&hold-page',
 ]) {
   test(`Checklist retry after a failed recovery read (${outcome})`, async ({
     context, page, vite, origin,
@@ -406,7 +408,30 @@ for (const outcome of [
     await expect(verify).toBeEnabled();
     const hasTitleDraft = outcome.startsWith('title');
     if (hasTitleDraft) await rows.first().getByRole('textbox').fill('New title draft');
+    const overlapping = outcome.includes('hold-first');
+    if (overlapping) {
+      await verify.click();
+      await page.waitForFunction(() => window.checklistSave.completionReads.length === 1);
+    }
     await page.getByRole('button', { name: 'Retry steps', exact: true }).click();
+    if (outcome.includes('hold-page')) {
+      await page.waitForFunction(() => window.checklistSave.saved.length === 0);
+      await page.evaluate(() => { window.dispatchEvent(new Event('finish-step-read')); });
+      await expect(page.getByText('Current step loaded. Review your draft before saving again.')).toBeVisible();
+      await page.evaluate(() => { window.dispatchEvent(new Event('finish-step-page')); });
+    } else if (overlapping) {
+      const discard = page.getByRole('button', { name: 'Discard local edit' });
+      const removed = page.getByText('The step is no longer in the checklist. Your edited title is still here.', { exact: true });
+      if (hasTitleDraft) {
+        await expect(removed).toBeVisible();
+        await expect(discard).toBeDisabled();
+      } else await expect(page.getByText('0 of 0 saved steps loaded')).toBeVisible();
+      await page.evaluate(() => { window.dispatchEvent(new Event('finish-step-read')); });
+      if (hasTitleDraft) {
+        await expect(discard).toBeEnabled();
+        await expect(removed).toBeVisible();
+      }
+    }
     await expect(rows.last().getByRole('textbox')).toHaveValue('Keep draft');
     await expect(rows.last()).not.toHaveAttribute('data-step-id');
     const deleted = outcome.startsWith('deleted');
@@ -418,6 +443,7 @@ for (const outcome of [
       expect(await page.evaluate(() => window.checklistSave.tasks)).toEqual([0, 7]);
     } else if (hasTitleDraft) {
       await expect(page.getByRole('button', { name: 'Discard local edit' })).toBeVisible();
+      await expect(rows.first().getByRole('textbox')).toHaveValue('New title draft');
       await verify.click();
       await expect(page.getByText('Owned step not found', { exact: true })).toBeVisible();
       await expect(rows.first().getByRole('textbox')).toHaveValue('New title draft');
@@ -445,7 +471,9 @@ for (const outcome of [
       }
     }
     const result = await page.evaluate(() => window.checklistSave);
-    expect(result.completionReads).toEqual(deleted || outcome === 'denied' ? [] : [[7, 3, 10]]);
+    const expectedReads = deleted || outcome === 'denied' ? [] : [[7, 3, 10]];
+    if (overlapping) expectedReads.unshift([7, 3, 10]);
+    expect(result.completionReads).toEqual(expectedReads);
     expect(result.retryMutations).toEqual([]);
     expect(result.updates).toHaveLength(1);
     expect(errors).toEqual([]);

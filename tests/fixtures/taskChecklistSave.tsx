@@ -77,6 +77,8 @@ const api = apiDouble({
       };
       if (options.has('deleted')) {
         fixture.saved = fixture.saved.filter(step => step.id === 9);
+        if (options.has('hold-page'))
+          await new Promise<void>(resolve => window.addEventListener('finish-step-page', () => resolve(), { once: true }));
         return { items: [...fixture.saved], totalCount: fixture.saved.length,
           stepCounts: { completedCount: fixture.saved.filter(step => step.isComplete).length }, collectionVersion: 'v3', nextCursor: null };
       }
@@ -127,11 +129,12 @@ const api = apiDouble({
     fixture.completionReads.push([taskId, workspaceId, stepId]);
     if (options.has('missing-once') && fixture.completionReads.length === 1)
       throw Object.assign(new Error('Owned step not found'), { status: 404 });
-    if (options.has('hold-retry'))
+    // The server can read a row before a newer checklist refresh reports its removal.
+    const step = fixture.saved.find(item => item.id === stepId && item.taskId === taskId);
+    if (options.has('hold-retry') || (options.has('hold-first') && fixture.completionReads.length === 1))
       await new Promise<void>(resolve => window.addEventListener('finish-step-read', () => resolve(), { once: true }));
     if (options.has('throttled') && fixture.completionReads.length === 1)
       throw Object.assign(new Error('Read throttled'), { status: 429 });
-    const step = fixture.saved.find(item => item.id === stepId && item.taskId === taskId);
     if (!step) throw Object.assign(new Error('Owned step not found'), { status: 404 });
     return step;
   },

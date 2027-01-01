@@ -59,7 +59,7 @@ type StepMutation = { kind: 'completion' } | { kind: 'title'; expectedTitle: str
 function createStepEdits() {
   return {
     appended: new Map<number, Pick<TaskStepDto, 'isComplete' | 'completedAt'> | undefined>(),
-    unverifiedAppend: undefined as TaskStepDto | undefined,
+    recoveringAppend: undefined as { step: TaskStepDto; removalRevision: number } | undefined,
     unavailable: new Set<number>(),
     titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Set<number>(),
     previous: new Map<number, TaskStepDto>(), failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>(),
@@ -354,21 +354,27 @@ export function TaskDrawer({
     stepEdits.appended.delete(id);
     stepEdits.titles.delete(id);
     stepEdits.conflicts.delete(id);
-    if (stepEdits.unverifiedAppend?.id === id) stepEdits.unverifiedAppend = undefined;
+    if (stepEdits.recoveringAppend?.step.id === id) stepEdits.recoveringAppend = undefined;
     stepEdits.failed.delete(id);
     stepEdits.previous.delete(id);
     stepEdits.uncertain.delete(id);
   };
   const readAppendRecovery: ReadAppendRecovery = () => {
-    const step = stepEdits.unverifiedAppend;
-    if (!step) return;
-    // A title edit can replace the local row without resolving its original completion.
-    const current = () => stepOwner.current === stepScope && stepEdits.uncertain.has(step.id)
-      && stepEdits.unverifiedAppend === step && editedSteps.current.has(step.id);
-    if (!current()) return;
+    const recovery = stepEdits.recoveringAppend;
+    if (!recovery) return;
+    const { step } = recovery;
+    // A read already underway can still confirm deletion after verification returns
+    // with a retained title. A new write or a different owner ends that recovery.
+    const current = () => stepOwner.current === stepScope && stepEdits.recoveringAppend === recovery
+      && editedSteps.current.has(step.id);
+    if (!current() || !stepEdits.uncertain.has(step.id)) return;
     return { step, removed: () => {
       if (!current()) return;
       if (stepEdits.titles.has(step.id)) {
+        // Keep the draft retryable, but invalidate any read started before this removal.
+        recovery.removalRevision++;
+        stepEdits.uncertain.add(step.id);
+        stepEdits.conflicts.delete(step.id);
         stepEdits.unavailable.add(step.id);
         setStepLocalError('The step is no longer in the checklist. Your edited title is still here.');
         return;
@@ -491,7 +497,7 @@ export function TaskDrawer({
     const received = savingMode && wholeWindow ? new Map(stepEdits.appended) : undefined;
     const missing = new Set(received?.keys());
     // A partial page may have evicted the row while the newer title was retained.
-    const pending = stepEdits.unverifiedAppend;
+    const pending = stepEdits.recoveringAppend?.step;
     const titleDraft = wholeWindow && pending && stepEdits.uncertain.has(pending.id)
       && stepEdits.titles.has(pending.id) && !steps.some(step => step.id === pending.id)
       ? editedSteps.current.get(pending.id) : undefined;
@@ -635,7 +641,7 @@ export function TaskDrawer({
         stepCompletionFailed: (step, error) => {
           if (stepOwner.current.edits !== stepEdits) return;
           rejectStepMutation(step, { kind: 'completion' }, error);
-          if (stepEdits.uncertain.has(step.id)) stepEdits.unverifiedAppend = step;
+          if (stepEdits.uncertain.has(step.id)) stepEdits.recoveringAppend = { step, removalRevision: 0 };
           setStepLocalError(error instanceof Error ? error.message : 'The completion change could not be confirmed.');
         },
         uncertain: step => {
@@ -731,6 +737,10 @@ export function TaskDrawer({
     const owner = stepScope;
     if (stepOwner.current !== owner || stepWritesDisabled || stepEdits.pending.has(step.id)) return;
     const reconciling = stepEdits.uncertain.has(step.id);
+    const recovery = stepEdits.recoveringAppend?.step.id === step.id ? stepEdits.recoveringAppend : undefined;
+    if (recovery && !reconciling) stepEdits.recoveringAppend = undefined;
+    const removalRevision = recovery?.removalRevision;
+    const verificationSuperseded = () => !stepEdits.uncertain.has(step.id) || recovery?.removalRevision !== removalRevision;
     stepEdits.pending.add(step.id);
     setStepLocalError('');
     try {
@@ -738,11 +748,11 @@ export function TaskDrawer({
       if (reconciling) {
         if (!api || !workspaceId) throw new Error('Reopen the task to reconcile this step.');
         const current = await api.getOwnedStep(step.taskId, workspaceId, step.id);
-        if (stepOwner.current !== owner || !stepEdits.uncertain.has(step.id)) return;
+        if (stepOwner.current !== owner || verificationSuperseded()) return;
         stepEdits.unavailable.delete(step.id);
-        if (stepEdits.unverifiedAppend?.id === step.id) stepEdits.unverifiedAppend = undefined;
         stepEdits.uncertain.delete(step.id);
         const hasDraft = stepEdits.titles.has(step.id);
+        if (recovery && !hasDraft) stepEdits.recoveringAppend = undefined;
         const retained = { ...current, title: hasDraft ? editedSteps.current.get(step.id)?.title ?? current.title : current.title };
         if (hasDraft) {
           editedSteps.current.set(step.id, retained);
@@ -760,7 +770,7 @@ export function TaskDrawer({
     } catch (error) {
       if (stepOwner.current !== owner) return;
       // A failed read cannot establish whether the original write was rejected.
-      if (reconciling && !stepEdits.uncertain.has(step.id)) return;
+      if (reconciling && verificationSuperseded()) return;
       if (!reconciling) rejectStepMutation(step, mutation, error);
       // A step can disappear between a successful verification and the next rename.
       // Keep the draft. Retry must read before writing, even if the row is off-page.
