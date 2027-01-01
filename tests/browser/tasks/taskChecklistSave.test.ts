@@ -344,6 +344,95 @@ for (const committed of [true, false]) {
   });
 }
 
+for (const outcome of ['complete', 'more-saved', 'throttled']) {
+  for (const completed of [true, false]) {
+    test(`A fresh checklist row supersedes an older verification (${outcome}, completed=${completed})`, async ({
+      context, page, vite, origin,
+    }) => {
+      const query = '/?existing&recovery=retry-read&sibling&lost-completion&hold-first&' + outcome + (completed ? '&uncommitted' : '');
+      const errors = await openDrawer({ context, page, vite, origin }, completed ? 1280 : 390, query);
+      await expect(page.getByText('1 of 1 saved steps loaded')).toBeVisible();
+      const input = page.getByRole('textbox', { name: 'New step', exact: true });
+      for (const title of ['Saved step', 'Keep draft']) {
+        await input.fill(title);
+        await input.press('Enter');
+      }
+      const checkbox = page.getByRole('checkbox', { name: 'Complete step: Saved step' });
+      await checkbox.check();
+      await page.locator('.task-editor-save-action').click();
+      await page.waitForFunction(() => window.checklistSave.failures === 1);
+      const verify = page.getByRole('button', { name: 'Retry unsaved steps' });
+      await verify.click();
+      await page.waitForFunction(() => window.checklistSave.completionReads.length === 1);
+      const partial = outcome === 'more-saved';
+      await page.evaluate(({ done, partial }) => {
+        const fixture = window.checklistSave;
+        fixture.saved = fixture.saved.map(step => step.title === 'Saved step' ? { ...step, isComplete: done } : step);
+        if (partial) for (let i = 2; i < 51; ++i) {
+          fixture.saved.push({ id: 100 + i, taskId: 7, title: 'Additional ' + i, position: 300 + i, isComplete: false });
+        }
+      }, { done: completed, partial });
+      await page.getByRole('button', { name: 'Retry steps', exact: true }).click();
+      await expect(page.getByText(partial ? '50 of 51 saved steps loaded' : '2 of 2 saved steps loaded')).toBeVisible();
+      await page.evaluate(() => { window.dispatchEvent(new Event('finish-step-read')); });
+      if (outcome === 'throttled') {
+        await expect(page.getByText('Read throttled', { exact: true })).toBeVisible();
+        await expect(verify).toBeEnabled();
+        await expect(checkbox).toBeDisabled();
+      } else await expect(verify).toHaveCount(0);
+      const progress = Number(completed) + '/' + (partial ? 52 : 3);
+      await expect(page.locator('.task-editor-steps').getByText(progress, { exact: true })).toBeVisible();
+      await expect(checkbox).toBeChecked({ checked: completed });
+      await expect(page.locator('.task-editor-step-row').last().getByRole('textbox')).toHaveValue('Keep draft');
+      if (outcome === 'throttled') {
+        await verify.click();
+        await expect(verify).toHaveCount(0);
+        await expect(checkbox).toBeChecked({ checked: completed });
+      }
+      const result = await page.evaluate(() => window.checklistSave);
+      expect(result.appends).toEqual(['Saved step']);
+      expect(result.updates).toHaveLength(1);
+      expect(result.retryMutations).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+for (const completed of [true, false]) {
+  test(`A title draft follows a teammate's completion on refresh (completed=${completed})`, async ({
+    context, page, vite, origin,
+  }) => {
+    const query = '/?existing&recovery=retry-read&sibling&remote-toggle' + (completed ? '' : '&initially-done');
+    const errors = await openDrawer({ context, page, vite, origin }, completed ? 390 : 1280, query);
+    const steps = page.locator('.task-editor-steps');
+    const row = steps.locator('[data-step-id="10"]');
+    const title = row.getByRole('textbox');
+    await expect(row.getByRole('checkbox')).toBeChecked({ checked: !completed });
+    await title.fill('My unsaved title');
+    await title.blur();
+    await expect(steps.getByText('Rename rejected')).toBeVisible();
+    await page.evaluate(done => {
+      const fixture = window.checklistSave;
+      fixture.saved = fixture.saved.map(step => step.id === 10 ? { ...step, title: 'Team title', isComplete: done } : step);
+    }, completed);
+    await page.getByRole('checkbox', { name: 'Complete step: Sibling step' }).check();
+    await expect(steps.getByText(completed ? '2/2' : '1/2', { exact: true })).toBeVisible();
+    await expect(row.getByRole('checkbox')).toBeChecked({ checked: completed });
+    await expect(title).toHaveValue('My unsaved title');
+    await page.locator('.task-editor-save-action').click();
+    await page.getByRole('button', { name: 'Retry unsaved steps' }).click();
+    await expect(steps.getByText(/Current saved title:.*Team title/)).toBeVisible();
+    await expect(title).toHaveValue('My unsaved title');
+    await page.getByRole('button', { name: 'Use current title' }).click();
+    await expect(title).toHaveValue('Team title');
+    await expect(row.getByRole('checkbox')).toBeChecked({ checked: completed });
+    const result = await page.evaluate(() => window.checklistSave);
+    expect(result.retryMutations).toEqual(['title', 'completion']);
+    expect(result.saved.map(step => step.title)).toEqual(['Sibling step', 'Team title']);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const trigger of ['automatic', 'sibling']) {
 test(`An existing task can save its remaining draft after the ${trigger} refresh confirms deletion`, async ({
   context, page, vite, origin,
@@ -677,3 +766,150 @@ for (const recovery of ['conflict', 'missing', 'no-page', 'failed', 'throttled',
     expect(errors).toEqual([]);
   });
 }
+
+test('An interrupted retry keeps the last accepted checkbox when another step saves', async ({
+  context, page, vite, origin,
+}) => {
+  const query = '/?existing&recovery=retry-read&sibling&lost-completion&automatic&uncommitted&throttled&fail-sibling-refresh';
+  const errors = await openDrawer({ context, page, vite, origin }, 390, query);
+  await expect(page.getByText('1 of 1 saved steps loaded')).toBeVisible();
+  const input = page.getByRole('textbox', { name: 'New step', exact: true });
+  for (const title of ['Verify me', 'Keep draft']) {
+    await input.fill(title);
+    await input.press('Enter');
+  }
+  const checkbox = page.getByRole('checkbox', { name: 'Complete step: Verify me' });
+  await checkbox.check();
+  await page.locator('.task-editor-save-action').click();
+  await expect(page.getByText('2 of 2 saved steps loaded')).toBeVisible();
+  await expect(checkbox).not.toBeChecked();
+  await page.getByRole('button', { name: 'Retry unsaved steps' }).click();
+  await expect(page.getByText('Read throttled', { exact: true })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Complete step: Sibling step' }).check();
+  await expect(page.getByRole('button', { name: 'Retry steps', exact: true })).toBeVisible();
+  await expect(checkbox).not.toBeChecked();
+  await expect(page.locator('.task-editor-steps').getByText('1/3', { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const fixture = window.checklistSave;
+    fixture.saved = fixture.saved.map(step => step.id === 11 ? { ...step, isComplete: true } : step);
+  });
+  await page.locator('.task-editor-save-action').click();
+  await page.getByRole('button', { name: 'Retry unsaved steps' }).click();
+  await expect(checkbox).toBeChecked();
+  await expect(page.locator('.task-editor-steps').getByText('2/3', { exact: true })).toBeVisible();
+  const result = await page.evaluate(() => window.checklistSave);
+  expect(result.retryMutations).toEqual(['completion']);
+  expect(result.completionReads).toEqual([[7, 3, 11], [7, 3, 11]]);
+  expect(result.appends).toEqual(['Verify me']);
+  expect(errors).toEqual([]);
+});
+
+test('An owned read survives a sibling receipt when the following refresh fails', async ({
+  context, page, vite, origin,
+}) => {
+  const query = '/?existing&recovery=retry-read&sibling&remote-toggle&fail-sibling-refresh';
+  const errors = await openDrawer({ context, page, vite, origin }, 390, query);
+  const steps = page.locator('.task-editor-steps');
+  const row = steps.locator('[data-step-id="10"]');
+  const title = row.getByRole('textbox');
+  await title.fill('Local edit');
+  await title.blur();
+  await expect(steps.getByText('Rename rejected')).toBeVisible();
+  await page.evaluate(() => {
+    const fixture = window.checklistSave;
+    fixture.saved = fixture.saved.map(step => step.id === 10 ? { ...step, title: 'Team title', isComplete: true } : step);
+  });
+  await page.getByRole('button', { name: 'Retry unsaved steps' }).click();
+  await expect(steps.getByText(/Current saved title:.*Team title/)).toBeVisible();
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Complete step: Sibling step' }).check();
+  await expect(page.getByRole('button', { name: 'Retry steps', exact: true })).toBeVisible();
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await expect(steps.getByText('2/2', { exact: true })).toBeVisible();
+  await expect(title).toHaveValue('Local edit');
+  await page.getByRole('button', { name: 'Use current title' }).click();
+  await expect(title).toHaveValue('Team title');
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  expect(await page.evaluate(() => window.checklistSave.retryMutations)).toEqual(['title', 'completion']);
+  expect(errors).toEqual([]);
+});
+
+test('A missing checklist client keeps the retry instructions and never repeats a write', async ({
+  context, page, vite, origin,
+}) => {
+  const errors = await openDrawer({ context, page, vite, origin }, 390, '/?lost-completion&detached');
+  const input = page.getByRole('textbox', { name: 'New step', exact: true });
+  await input.fill('Keep receipt');
+  await input.press('Enter');
+  await page.getByRole('checkbox', { name: 'Complete step: Keep receipt' }).check();
+  await page.locator('.task-editor-save-action').click();
+  const retry = page.getByRole('button', { name: 'Retry unsaved steps' });
+  await retry.click();
+  await expect(page.getByText('Reopen the task to reconcile this step.', { exact: true })).toBeVisible();
+  await expect(retry).toBeEnabled();
+  const result = await page.evaluate(() => window.checklistSave);
+  expect(result.appends).toEqual(['Keep receipt']);
+  expect(result.updates).toHaveLength(1);
+  expect(result.completionReads).toEqual([]);
+  expect(result.retryMutations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('An older sibling refresh cannot replace a later verified completion', async ({ context, page, vite, origin }) => {
+  const errors = await openDrawer({ context, page, vite, origin }, 390,
+    '/?existing&recovery=retry-read&sibling&remote-toggle&hold-sibling');
+  const steps = page.locator('.task-editor-steps');
+  const row = steps.locator('[data-step-id="10"]');
+  const title = row.getByRole('textbox');
+  await title.fill('My title');
+  await title.blur();
+  await expect(steps.getByText('Rename rejected')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Complete step: Sibling step' }).check();
+  await expect(steps.getByRole('progressbar')).toBeVisible();
+  await page.evaluate(() => {
+    const fixture = window.checklistSave;
+    fixture.saved = fixture.saved.map(step => step.id === 10 ? { ...step, title: 'Team title', isComplete: true } : step);
+  });
+  await page.locator('.task-editor-save-action').click();
+  await page.getByRole('button', { name: 'Retry unsaved steps' }).click();
+  await expect(steps.getByText(/Current saved title:.*Team title/)).toBeVisible();
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await page.evaluate(() => { window.dispatchEvent(new Event('finish-sibling-page')); });
+  await expect(steps.getByRole('progressbar')).toHaveCount(0);
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await expect(steps.getByText('2/2', { exact: true })).toBeVisible();
+  await expect(title).toHaveValue('My title');
+  expect(await page.evaluate(() => window.checklistSave.retryMutations)).toEqual(['title', 'completion']);
+  expect(errors).toEqual([]);
+});
+
+test('Verifying a title conflict keeps an append missing from the cached page', async ({ context, page, vite, origin }) => {
+  const errors = await openDrawer({ context, page, vite, origin }, 390,
+    '/?existing&recovery=retry-read&sibling&remote-toggle&lost-completion');
+  await expect(page.getByText('2 of 2 saved steps loaded')).toBeVisible();
+  const input = page.getByRole('textbox', { name: 'New step', exact: true });
+  for (const title of ['Saved step', 'Keep draft']) {
+    await input.fill(title);
+    await input.press('Enter');
+  }
+  await page.getByRole('checkbox', { name: 'Complete step: Saved step' }).check();
+  await page.locator('.task-editor-save-action').click();
+  await page.waitForFunction(() => window.checklistSave.failures === 1);
+  const rows = page.locator('.task-editor-step-row');
+  await rows.nth(2).getByRole('textbox').fill('Unsent appended title');
+  const rename = rows.nth(1).getByRole('textbox');
+  await rename.fill('Local rename');
+  await rename.blur();
+  await expect(page.getByText('Rename rejected')).toBeVisible();
+  await page.getByRole('button', { name: 'Retry unsaved steps' }).click();
+  await expect(page.getByText(/Current saved title:.*Shared step/)).toBeVisible();
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(2).getByRole('textbox')).toHaveValue('Unsent appended title');
+  await expect(rows.nth(2).getByRole('checkbox')).toBeChecked();
+  await expect(rows.last().getByRole('textbox')).toHaveValue('Keep draft');
+  const result = await page.evaluate(() => window.checklistSave);
+  expect(result.completionReads).toEqual([[7, 3, 12], [7, 3, 10]]);
+  expect(result.retryMutations).toEqual(['title']);
+  expect(result.appends).toEqual(['Saved step']);
+  expect(errors).toEqual([]);
+});

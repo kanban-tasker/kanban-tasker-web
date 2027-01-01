@@ -6,7 +6,11 @@ import type { ViewportAnchor } from '../features/shared/viewportAnchor';
 import { agendaChecklistFor } from '../features/agenda/AgendaChecklistCoordinator';
 
 export type StepViewport = BoardWindowBookmark & { inputVersion: number };
-export type ReadAppendRecovery = () => { step: TaskStepDto; removed: () => void } | undefined;
+export type StepVerification = { hasAcceptedRow?: boolean; refreshed?: TaskStepDto };
+export type ReadStepRecovery = () => {
+  append?: { step: TaskStepDto; removed: () => void };
+  verifications?: ReadonlyMap<number, StepVerification>;
+};
 
 function completeChecklist(page: BoardWindowState<TaskStepDto>) {
   return page.loaded && !page.loading && !page.error && !page.hasPrevious && !page.hasMore
@@ -22,7 +26,7 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
   const [result, setResult] = useState<{ key: object; page: BoardWindowState<TaskStepDto>; restoration?: StepViewport }>();
   const controller = useRef<{ key: object; window: BoundedBoardWindow<TaskStepDto> } | null>(null);
   const viewport = useRef<((excludedId?: number) => StepViewport | null) | null>(null);
-  const appendRecovery = useRef<ReadAppendRecovery | undefined>(undefined);
+  const readRecovery = useRef<ReadStepRecovery | undefined>(undefined);
   const fallbackAnchor = useRef<ViewportAnchor | undefined>(undefined);
   const deletedId = useRef<number | undefined>(undefined);
   const completed = useRef<{ version: string; count: number } | undefined>(undefined);
@@ -44,13 +48,16 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
     if (!api || !taskId || !workspaceId || !enabled) return;
     let active = true;
     let stagedRead: {
-      version: string; count: number | null; total: number; revision: number; recovery: ReturnType<ReadAppendRecovery>;
+      version: string; count: number | null; total: number; revision: number; recovery?: ReturnType<ReadStepRecovery>['append'];
     } | undefined;
+    const stagedRows = new Map<TaskStepDto, StepVerification>();
+    let acceptedRevision = 0;
     let refreshIds: Set<number> | null = null, refreshTarget = 0;
     const reader = new BoundedBoardWindow<TaskStepDto>(async (seek, signal) => {
       const previous = reader.snapshot();
+      const pending = readRecovery.current?.();
       const recovery = seek.cursor === null && seek.anchorId === undefined && seek.beforeId === undefined
-        ? appendRecovery.current?.() : undefined;
+        ? pending?.append : undefined;
       if (seek.cursor === null) {
         stagedRead = undefined;
         const refreshing = seek.beforeId === undefined
@@ -76,11 +83,17 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
             const pins = latest ? [latest.id, ...(latest.pinnedIds ?? [])] : [];
             // A full read can prove that the appended step awaiting verification was
             // deleted elsewhere. Partial windows and other edits keep all their pins.
-            const pending = stagedRead?.recovery?.step;
-            const removed = pending && page.nextCursor === null && stagedRead?.total === refreshIds.size
-              && appendRecovery.current?.()?.step === pending ? pending.id : undefined;
+            const appended = stagedRead?.recovery?.step;
+            const removed = appended && page.nextCursor === null && stagedRead?.total === refreshIds.size
+              && readRecovery.current?.().append?.step === appended ? appended.id : undefined;
             if (pins.some(id => id !== removed && previous.items.some(item => item.id === id) && !refreshIds!.has(id)))
               throw new Error('The visible checklist changed. Your edits are preserved. Retry steps.');
+          }
+        }
+        if (pending?.verifications) {
+          for (const row of page.items) {
+            const verification = pending.verifications.get(row.id);
+            if (verification && row.taskId === taskId) stagedRows.set(row, verification);
           }
         }
         return page;
@@ -101,6 +114,19 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
       }
     }, () => readBookmark.current(), (state, anchor) => {
       if (!active || currentKey.current !== key) return;
+      // Match the exact objects admitted by the reader. A partial page proves
+      // a returned row's state, never the absence of a different row.
+      if (stagedRows.size && reader.readRevision() > acceptedRevision) {
+        for (const row of state.items) {
+          const verification = stagedRows.get(row);
+          if (verification) {
+            verification.hasAcceptedRow = true;
+            verification.refreshed = row;
+          }
+        }
+      }
+      stagedRows.clear();
+      acceptedRevision = reader.readRevision();
       const acceptedRead = !state.loading && !state.error && stagedRead?.version === state.collectionVersion
         && reader.readRevision() > stagedRead.revision ? stagedRead : undefined;
       if (state.accessDenied) {
@@ -162,9 +188,9 @@ export function useTaskSteps(api: KanbanApi | null, taskId: number, workspaceId:
     fallbackAnchor.current = undefined;
     await owned()?.beginning();
   }, []);
-  const bindViewport = useCallback((read: ((excludedId?: number) => StepViewport | null) | null, recovery?: ReadAppendRecovery) => {
+  const bindViewport = useCallback((read: ((excludedId?: number) => StepViewport | null) | null, recovery?: ReadStepRecovery) => {
     viewport.current = read;
-    appendRecovery.current = recovery;
+    readRecovery.current = recovery;
   }, []);
   const acknowledge = useCallback((step: TaskStepDto, removed = false, owner = owned(), anchor?: ViewportAnchor) => {
     if (!owner || owner !== owned()) return;

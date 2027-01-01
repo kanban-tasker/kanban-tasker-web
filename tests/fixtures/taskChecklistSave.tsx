@@ -42,6 +42,9 @@ const fixture: Window['checklistSave'] = (window.checklistSave = {
   completionReads: [],
   retryMutations: [],
 });
+if (options.has('remote-toggle')) {
+  fixture.saved.push({ id: 10, taskId: 7, title: 'Shared step', position: 1, isComplete: options.has('initially-done') });
+}
 
 const api = apiDouble({
   saveTask: async (draft) => {
@@ -50,6 +53,14 @@ const api = apiDouble({
     return { ...draft, id: 7 };
   },
   getStepPage: async (_id, _workspace, _cursor, _signal, _anchor, counts) => {
+    if (options.has('hold-sibling') && fixture.retryMutations.includes('completion')) {
+      const items = [...fixture.saved];
+      await new Promise<void>(resolve => window.addEventListener('finish-sibling-page', () => resolve(), { once: true }));
+      return { items, totalCount: items.length, stepCounts: { completedCount: items.filter(step => step.isComplete).length },
+        collectionVersion: 'v2', nextCursor: null };
+    }
+    if (options.has('fail-sibling-refresh') && fixture.retryMutations.includes('completion'))
+      throw new Error('Sibling refresh failed');
     if (continuation) {
       // The deletion, if any, precedes the refresh. Its continuation is still valid.
       return {
@@ -62,6 +73,11 @@ const api = apiDouble({
     if (recovery === 'retry-read' && counts && fixture.updates.length) {
       if ((!fixture.failures && !options.has('automatic')) || options.has('failed')) throw new Error('Checklist read unavailable');
       if (options.has('denied')) throw Object.assign(new Error('Access denied'), { status: 403 });
+      if (options.has('more-saved')) return {
+        items: fixture.saved.slice(0, 50), totalCount: fixture.saved.length,
+        stepCounts: { completedCount: fixture.saved.filter(step => step.isComplete).length },
+        collectionVersion: 'v4', nextCursor: 'next',
+      };
       if (pageTurn) {
         if (_cursor) {
           fixture.saved = fixture.saved.slice(0, 50);
@@ -227,10 +243,13 @@ function Harness() {
     <TaskDrawer
       {...callbacks}
       open
-      api={loseCompletion || recovery ? api : undefined}
+      api={(loseCompletion || recovery) && !options.has('detached') ? api : undefined}
       workspaceId={changeWorkspace && task.id === 7 ? 4 : 3}
       onSaveStep={async (step, _anchor, mutation) => {
         fixture.retryMutations.push(mutation.kind);
+        if (options.has('remote-toggle') && step.id === 10 && mutation.kind === 'title') {
+          throw Object.assign(new Error('Rename rejected'), { status: 409, code: 'step_title_changed' });
+        }
         if (pageTurn && mutation.kind === 'title' && !fixture.saved.some(item => item.id === step.id))
           throw Object.assign(new Error('Step removed'), { status: 404, code: 'step_not_found' });
         if (options.has('two-renames')) {
