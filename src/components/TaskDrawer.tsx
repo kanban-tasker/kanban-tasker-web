@@ -58,7 +58,7 @@ type StepMutation = { kind: 'completion' } | { kind: 'title'; expectedTitle: str
 
 function createStepEdits() {
   return {
-    appended: new Set<number>(),
+    appended: new Map<number, Pick<TaskStepDto, 'isComplete' | 'completedAt'> | undefined>(),
     titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Set<number>(),
     previous: new Map<number, TaskStepDto>(), failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>(),
   };
@@ -454,10 +454,14 @@ export function TaskDrawer({
     // A new task's first read may predate its appends. Keep acknowledged rows
     // after that snapshot, without pinning them across later paging or access loss.
     const retainAppends = savingMode === 'new' && !stepsAccessDenied && !canLoadMoreSteps && !canLoadPreviousSteps;
-    const missing = new Set(retainAppends ? stepEdits.appended : []);
+    const received = retainAppends ? new Map(stepEdits.appended) : undefined;
+    const missing = new Set(received?.keys());
     for (const step of steps) missing.delete(step.id);
     setStepDrafts(current => [
-      ...steps.map(step => editedSteps.current.get(step.id) ?? step),
+      ...steps.map(step => {
+        const completion = received?.get(step.id);
+        return editedSteps.current.get(step.id) ?? (completion ? { ...step, ...completion } : step);
+      }),
       ...current.filter(step => !step.id || missing.has(step.id)),
     ]);
   }, [steps]);
@@ -545,7 +549,7 @@ export function TaskDrawer({
           if (stepOwner.current.edits !== stepEdits || !stepEdits.appended.size) return;
           // Unlike the initial page, this complete read began after the last write.
           // Retire receipts even if React already rendered that page during Save.
-          const removed = new Set(stepEdits.appended);
+          const removed = new Set(stepEdits.appended.keys());
           stepEdits.appended.clear();
           for (const row of rows) removed.delete(row.id);
           for (const id of removed) {
@@ -554,7 +558,11 @@ export function TaskDrawer({
             stepEdits.previous.delete(id);
             stepEdits.uncertain.delete(id);
           }
-          if (removed.size) setStepDrafts(current => current.filter(step => !removed.has(step.id)));
+          // This page can also supersede a successful completion, even when no IDs changed.
+          setStepDrafts(current => [
+            ...rows.map(step => editedSteps.current.get(step.id) ?? step),
+            ...current.filter(step => !step.id),
+          ]);
         },
         taskSaved: saved => {
           if (stepOwner.current.edits !== stepEdits) return;
@@ -564,7 +572,12 @@ export function TaskDrawer({
         },
         stepSaved: (original, saved, needsUpdate) => {
           if (stepOwner.current.edits !== stepEdits) return;
-          if (draft.id === 0) stepEdits.appended.add(saved.id);
+          if (draft.id === 0) {
+            // The initial page can include the append but predate its separate completion.
+            const confirmed = stepEdits.appended.has(saved.id) && !needsUpdate;
+            stepEdits.appended.set(saved.id, confirmed
+              ? { isComplete: saved.isComplete, completedAt: saved.completedAt } : undefined);
+          }
           if (needsUpdate) {
             editedSteps.current.set(saved.id, saved);
             stepEdits.failed.set(saved.id, { kind: 'completion' });

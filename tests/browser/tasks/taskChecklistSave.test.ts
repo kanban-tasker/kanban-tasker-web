@@ -279,6 +279,41 @@ for (const width of [390, 1280]) {
   }
 }
 
+for (const width of [390, 1280]) {
+  for (const recovery of ['failed', 'denied', 'newer']) {
+    test(`Late initial checklist page after a confirmed completion (${recovery}, ${width})`, async ({
+      context, page, vite, origin,
+    }) => {
+      const query = '/?recovery=before-completion&' + recovery;
+      const errors = await openDrawer({ context, page, vite, origin }, width, query);
+      const add = page.getByRole('textbox', { name: 'New step', exact: true });
+      for (const title of ['First saved', 'Second pending']) {
+        await add.fill(title);
+        await add.press('Enter');
+      }
+      const checkbox = page.getByRole('checkbox', { name: 'Complete step: First saved' });
+      await checkbox.check();
+      await page.locator('.task-editor-save-action').click();
+      await page.waitForFunction(() => window.checklistSave.failures === 1);
+      await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+      const result = await page.evaluate(() => window.checklistSave);
+      expect(result.updates.map(step => step.isComplete)).toEqual([true]);
+      expect(result.appends).toEqual(['First saved', 'Second pending']);
+      expect(result.retryMutations).toEqual([]);
+      await expect(page.locator('.task-editor-step-row').last().getByRole('textbox')).toHaveValue('Second pending');
+      if (recovery === 'denied') {
+        await expect(checkbox).toHaveCount(0);
+      } else {
+        const completed = recovery !== 'newer';
+        expect(result.saved.map(step => step.isComplete)).toEqual([completed]);
+        await expect(checkbox).toBeChecked({ checked: completed });
+        await expect(page.locator('.task-editor-steps').getByText(completed ? '1/2' : '0/2', { exact: true })).toBeVisible();
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
 for (const committed of [true, false]) {
   test(`Checklist progress follows the verified completion after a failed refresh (committed=${committed})`, async ({
     context, page, vite, origin,
