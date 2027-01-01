@@ -60,6 +60,7 @@ function createStepEdits() {
   return {
     appended: new Map<number, Pick<TaskStepDto, 'isComplete' | 'completedAt'> | undefined>(),
     unverifiedAppend: undefined as TaskStepDto | undefined,
+    unavailable: new Set<number>(),
     titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Set<number>(),
     previous: new Map<number, TaskStepDto>(), failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>(),
   };
@@ -158,16 +159,17 @@ type ChecklistRowActions = {
   remove: (step: TaskStepDto) => void;
 };
 
-const TaskChecklistRow = memo(function TaskChecklistRow({ step, disabled, uncertain, actions }: {
+const TaskChecklistRow = memo(function TaskChecklistRow({ step, disabled, uncertain, verifying, actions }: {
   step: TaskStepDto;
   disabled: boolean;
   uncertain: boolean;
+  verifying: boolean;
   actions: ChecklistRowActions;
 }) {
   return (
     <Box className="task-editor-step-row" data-step-id={step.id || undefined}>
       <Checkbox
-        disabled={disabled || uncertain}
+        disabled={disabled || uncertain || verifying}
         checked={step.isComplete}
         className="task-editor-step-checkbox"
         slotProps={{ input: { 'aria-label': `Complete step: ${step.title || 'Untitled step'}` } }}
@@ -184,7 +186,7 @@ const TaskChecklistRow = memo(function TaskChecklistRow({ step, disabled, uncert
         value={step.title}
       />
       <IconButton
-        disabled={disabled}
+        disabled={disabled || verifying}
         className="task-editor-step-delete"
         aria-label={`Delete step: ${step.title || 'Untitled step'}`}
         color="error"
@@ -336,6 +338,8 @@ export function TaskDrawer({
     return { edits };
   }, [api, workspaceId, task?.id, open]);
   const stepEdits = stepScope.edits;
+  const [retryOwner, setRetryOwner] = useState<typeof stepScope>();
+  const retryingSteps = retryOwner === stepScope;
   const stepOwner = useRef(stepScope);
   stepOwner.current = stepScope;
   const acceptedStepScope = useRef(stepScope);
@@ -346,6 +350,11 @@ export function TaskDrawer({
   const stepWritesDisabled = isBusy || stepsAccessDenied || stepsRefreshRequired || stepsCoolingDown;
   const forgetRemovedStep = (id: number) => {
     editedSteps.current.delete(id);
+    stepEdits.unavailable.delete(id);
+    stepEdits.appended.delete(id);
+    stepEdits.titles.delete(id);
+    stepEdits.conflicts.delete(id);
+    if (stepEdits.unverifiedAppend?.id === id) stepEdits.unverifiedAppend = undefined;
     stepEdits.failed.delete(id);
     stepEdits.previous.delete(id);
     stepEdits.uncertain.delete(id);
@@ -353,12 +362,17 @@ export function TaskDrawer({
   const readAppendRecovery: ReadAppendRecovery = () => {
     const step = stepEdits.unverifiedAppend;
     if (!step) return;
-    // A new title draft or a verified write replaces this exact completion draft.
+    // A title edit can replace the local row without resolving its original completion.
     const current = () => stepOwner.current === stepScope && stepEdits.uncertain.has(step.id)
-      && editedSteps.current.get(step.id) === step;
+      && stepEdits.unverifiedAppend === step && editedSteps.current.has(step.id);
     if (!current()) return;
     return { step, removed: () => {
       if (!current()) return;
+      if (stepEdits.titles.has(step.id)) {
+        stepEdits.unavailable.add(step.id);
+        setStepLocalError('The step is no longer in the checklist. Your edited title is still here.');
+        return;
+      }
       forgetRemovedStep(step.id);
       setStepLocalError('The step was removed. Your remaining drafts are preserved.');
     } };
@@ -541,7 +555,7 @@ export function TaskDrawer({
   }, [taskLists]);
 
   const save = async () => {
-    if (!draft) return;
+    if (!draft || retryingSteps) return;
     if (!draft.title.trim()) {
       setTitleError(true);
       titleInput.current?.focus();
@@ -724,7 +738,9 @@ export function TaskDrawer({
       if (reconciling) {
         if (!api || !workspaceId) throw new Error('Reopen the task to reconcile this step.');
         const current = await api.getOwnedStep(step.taskId, workspaceId, step.id);
-        if (stepOwner.current !== owner) return;
+        if (stepOwner.current !== owner || !stepEdits.uncertain.has(step.id)) return;
+        stepEdits.unavailable.delete(step.id);
+        if (stepEdits.unverifiedAppend?.id === step.id) stepEdits.unverifiedAppend = undefined;
         stepEdits.uncertain.delete(step.id);
         const hasDraft = stepEdits.titles.has(step.id);
         const retained = { ...current, title: hasDraft ? editedSteps.current.get(step.id)?.title ?? current.title : current.title };
@@ -744,7 +760,15 @@ export function TaskDrawer({
     } catch (error) {
       if (stepOwner.current !== owner) return;
       // A failed read cannot establish whether the original write was rejected.
+      if (reconciling && !stepEdits.uncertain.has(step.id)) return;
       if (!reconciling) rejectStepMutation(step, mutation, error);
+      // A step can disappear between a successful verification and the next rename.
+      // Keep the draft. Retry must read before writing, even if the row is off-page.
+      if ((reconciling || mutation.kind === 'title') && (error as { status?: number } | null)?.status === 404) {
+        stepEdits.unavailable.add(step.id);
+        stepEdits.uncertain.add(step.id);
+        stepEdits.conflicts.delete(step.id);
+      }
       setStepLocalError(error instanceof Error ? error.message : 'The step was not saved. Your draft is retained.');
     } finally {
       stepEdits.pending.delete(step.id);
@@ -1218,6 +1242,20 @@ export function TaskDrawer({
                   {stepsLoading && <LinearProgress aria-label="Loading steps" sx={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 2 }} />}
                 </Stack>
                 {(stepsError || stepLocalError) && <Alert severity="error">{stepLocalError || stepsError}</Alert>}
+                {!stepsAccessDenied && [...stepEdits.unavailable].map(id => {
+                  const entry = editedSteps.current.get(id);
+                  if (!entry) return null;
+                  return <Alert severity="warning" key={id}>
+                    Could not verify “{entry.title}”. Discarding this local edit will not delete a saved step.
+                    <Button disabled={stepWritesDisabled || retryingSteps || stepEdits.pending.has(id)} onClick={() => {
+                      if (stepOwner.current !== stepScope || stepEdits.pending.has(id) || !stepEdits.unavailable.has(id)) return;
+                      forgetRemovedStep(id);
+                      const saved = steps.find(step => step.id === id);
+                      setStepDrafts(rows => rows.flatMap(row => row.id !== id ? [row] : saved ? [saved] : []));
+                      setStepLocalError(editedSteps.current.size ? 'Review your other unsaved steps.' : '');
+                    }}>Discard local edit</Button>
+                  </Alert>;
+                })}
                 {[...stepEdits.conflicts].map(([id, currentTitle]) => <Alert severity="warning" key={id}>
                   Current saved title: “{currentTitle}”. Your title draft is retained.
                   <Button disabled={stepWritesDisabled} onClick={async () => {
@@ -1234,9 +1272,20 @@ export function TaskDrawer({
                     setStepLocalError('');
                   }}>Use current title</Button>
                 </Alert>)}
-                {stepLocalError && editedSteps.current.size > 0 && <Button disabled={stepWritesDisabled} onClick={async () => {
-                  for (const entry of [...editedSteps.current.values()])
-                    if (!stepEdits.conflicts.has(entry.id)) await persistStep(entry, stepEdits.failed.get(entry.id));
+                {(retryingSteps || (stepLocalError && editedSteps.current.size > 0)) && <Button
+                  disabled={stepWritesDisabled || retryingSteps} aria-busy={retryingSteps} onClick={async () => {
+                  setRetryOwner(stepScope);
+                  try {
+                    for (const [id, entry] of [...editedSteps.current]) {
+                      // Retry only the exact edits the user chose, never a newer draft.
+                      if (entry === editedSteps.current.get(id) && !stepEdits.conflicts.has(id))
+                        await persistStep(entry, stepEdits.failed.get(id));
+                    }
+                    if (stepOwner.current === stepScope && editedSteps.current.size)
+                      setStepLocalError(message => message || 'Review your remaining unsaved steps.');
+                  } finally {
+                    setRetryOwner(owner => owner === stepScope ? undefined : owner);
+                  }
                 }}>Retry unsaved steps</Button>}
                 <Stack className="task-editor-step-list" spacing={0.75}
                   role="group" aria-label="Checklist steps" aria-busy={stepsLoading} tabIndex={onLoadMoreSteps ? 0 : undefined}
@@ -1249,7 +1298,7 @@ export function TaskDrawer({
                   <Stack ref={stepSection} spacing={0.75}>
                   {visibleStepDrafts.map((step) => (
                     <TaskChecklistRow key={`${step.id}-${step.position}`} step={step} disabled={stepWritesDisabled}
-                      uncertain={uncertainSteps.includes(step)} actions={stepRowActions} />
+                      uncertain={uncertainSteps.includes(step)} verifying={stepEdits.uncertain.has(step.id)} actions={stepRowActions} />
                   ))}
                   </Stack>
                   {onLoadMoreSteps && <ScrollContinuation state={{ hasMore: canLoadMoreSteps, loading: stepsLoading,
@@ -1594,7 +1643,7 @@ export function TaskDrawer({
             </Stack>
 
             <Box className={showAsNew ? 'task-editor-footer new-task' : 'task-editor-footer'}>
-              <Button className="task-editor-save-action" disabled={isBusy} onClick={save} variant="contained">
+              <Button className="task-editor-save-action" disabled={isBusy || retryingSteps} onClick={save} variant="contained">
                 {isSaving ? 'Saving…' : 'Save'}
               </Button>
               <Box className="task-editor-secondary-actions">

@@ -125,6 +125,10 @@ const api = apiDouble({
   },
   getOwnedStep: async (taskId, workspaceId, stepId) => {
     fixture.completionReads.push([taskId, workspaceId, stepId]);
+    if (options.has('missing-once') && fixture.completionReads.length === 1)
+      throw Object.assign(new Error('Owned step not found'), { status: 404 });
+    if (options.has('hold-retry'))
+      await new Promise<void>(resolve => window.addEventListener('finish-step-read', () => resolve(), { once: true }));
     if (options.has('throttled') && fixture.completionReads.length === 1)
       throw Object.assign(new Error('Read throttled'), { status: 429 });
     const step = fixture.saved.find(item => item.id === stepId && item.taskId === taskId);
@@ -224,6 +228,14 @@ function Harness() {
       workspaceId={changeWorkspace && task.id === 7 ? 4 : 3}
       onSaveStep={async (step, _anchor, mutation) => {
         fixture.retryMutations.push(mutation.kind);
+        if (pageTurn && mutation.kind === 'title' && !fixture.saved.some(item => item.id === step.id))
+          throw Object.assign(new Error('Step removed'), { status: 404, code: 'step_not_found' });
+        if (options.has('two-renames')) {
+          if (fixture.retryMutations.length <= 2)
+            throw Object.assign(new Error('Rename rejected'), { status: 409 });
+          if (fixture.retryMutations.length === 3)
+            await new Promise<void>(resolve => window.addEventListener('finish-rename', () => resolve(), { once: true }));
+        }
         if (options.has('sibling') && step.id === 9) {
           const owner = taskSteps.capture();
           const release = owner?.holdReads();
