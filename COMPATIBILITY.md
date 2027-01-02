@@ -20,3 +20,23 @@ Check login, logout and reload. Keep a browser tab open across a server update a
 ## Rollback
 
 If sign-in, task data, permissions or navigation regress, switch the entire site and its matching public settings back to the last compatible version. Restore the previous worker at the same URL and make the browser revalidate it. Repeat the open-tab and fresh-session checks above. Retain both versions' assets during the transition. Do not clear user storage, unregister subscriptions or revert database state to roll back a web release. If the previous site cannot work with the current server, follow the server's compatibility procedure first.
+
+## Compatibility checks for v0.1.0
+
+From a full clone of this repository, open the exact source used for these checks in a new sibling directory. Run in Bash with an unused destination.
+
+```sh
+git fetch --no-tags origin refs/tags/v0.1.0 &&
+  test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "4540d3122fa67885db69f2039109812de0c9d96e" &&
+  git worktree add --detach ../kanban-tasker-web-v0.1.0 4540d3122fa67885db69f2039109812de0c9d96e
+```
+
+Keep the old static assets available while testing an existing browser tab. The default container in this release expects same-origin OpenID Connect. An installation using direct sign-in or a different API origin needs a matching build.
+
+| Client | Counterpart | What was verified |
+| --- | --- | --- |
+| React 0.2.40 | [API 2.1.54](https://github.com/kanban-tasker/kanban-tasker/tree/v0.1.0), Keycloak 26.5.5, PostgreSQL 18 | Chromium signed in, reloaded Today and showed account preferences without subscription controls. A disallowed account was rejected. A separate member could not request a download link for the owner's attachment. |
+| React 0.2.40 | Same API with Billing disabled | The authenticated web API client created a board and task, transferred files, submitted feedback and downloaded a workspace export again after recovery. |
+| React 0.2.40 | Local test fixtures | 15 unit and component tests and five browser tests passed. Browser cases included Google sign-in errors, fallback choices and an independent catalog that could not grant access on its own. |
+
+The browser rehearsal used a local OpenID Connect issuer. Verify your own provider callbacks and any live Billing integration before deployment.

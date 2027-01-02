@@ -185,6 +185,7 @@ The following process values affect tests only. Leave optional flags unset for n
 | `BOARD_VIEW_SCREENSHOT_DIR` | Unset. Directory for optional board viewport PNGs. |
 | `KANBAN_OVERLAY_LARGE` | Off. `1` adds paged board overlay fixture rows. |
 | `KANBAN_OVERLAY_SLOW_CPU` | Off. `1` selects 6× CPU throttling in the overlay lifecycle test. |
+| `KANBAN_SMOKE_FIXTURE_DIR` | Unset. An absolute path replaces the sibling fixture choices for the local and native OIDC scripts. See [custom fixture locations](development.md#custom-fixture-locations). |
 | `KANBAN_TEST_CPU_THROTTLE` | `1`. The bounded board window test also accepts `4` for a slower CPU. |
 | `KANBAN_TEST_KEYBOARD_PICKUP` | Off. `1` stops the bounded board window test after keyboard traversal, skipping later checks. |
 | `SCHEDULE_WINDOW_CPU_RATE` | `1`. Integer from 1 to 4 for the schedule window test's CPU throttle. |

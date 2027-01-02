@@ -94,7 +94,7 @@ export function AccountSectionNavigation({ showBilling = true }: { showBilling?:
       if (!animationFrame) animationFrame = requestAnimationFrame(updateActiveSection);
     };
     const resizeObserver = new ResizeObserver(() => {
-      const topPadding = parseFloat(getComputedStyle(frame).paddingTop) || 0;
+      const topPadding = Number.parseFloat(getComputedStyle(frame).paddingTop) || 0;
       frame.style.setProperty('--account-page-top-padding', `${topPadding}px`);
       frame.style.setProperty('--account-nav-offset', `${nav.getBoundingClientRect().height}px`);
       scheduleUpdate();

@@ -20,7 +20,7 @@ export class BillingReadCooldownError extends Error {
 export function parseRetryAfter(value: string | null, now = Date.now()): number {
   const delay = value && /^\d+$/.test(value)
     ? Number(value) * 1000
-    : value ? Date.parse(value) - now : NaN;
+    : value ? Date.parse(value) - now : Number.NaN;
   return boundedRetryDelay(delay);
 }
 

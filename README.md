@@ -62,7 +62,7 @@ corepack yarn dev --host 127.0.0.1 --port 51472 --strictPort
 
 Open [the sandbox web origin](http://127.0.0.1:51472) in a fresh browser profile. In the Network panel check that `/api/v1/auth/browser/session` goes to `http://127.0.0.1:51470`. Choose **Continue with single sign-on** and check that the browser visits the API's `/signin` endpoint. Sign in as `owner`, create a test task and reload. Sign out and confirm the workspace closes.
 
-For [automated integration checks](docs/development.md#disposable-integration-checks) on a fresh disposable stack, use `corepack yarn smoke:local ../kanban-tasker/.community/compose` from a second React terminal with Playwright Chromium installed. This command creates and removes records and writes a private export. Use `--static` only when testing the packaged site.
+For [automated integration checks](docs/development.md#disposable-integration-checks) on a fresh disposable stack, use `corepack yarn smoke:local ../kanban-tasker/.community/compose` from a second React terminal with Playwright Chromium installed. For another checkout layout, [configure the trusted fixture directory](docs/development.md#custom-fixture-locations) in that terminal first. This command creates and removes records and writes a private export. Use `--static` only when testing the packaged site.
 
 After stopping Vite, `docker compose start web` in the API checkout restores the packaged client.
 

@@ -37,7 +37,7 @@ import { TaskDestinationFields } from '../features/shared/TaskDestinationFields'
 import { TaskCopyDestination } from '../features/shared/TaskCopyDestination';
 import { ScrollContinuation } from '../features/shared/ScrollContinuation';
 import { useRetryDeadline } from '../features/shared/useRetryDeadline';
-import type { StepViewport } from '../hooks/useTaskSteps';
+import type { ReadStepRecovery, StepVerification, StepViewport } from '../hooks/useTaskSteps';
 import { restoreTaskActivityViewport } from './taskActivityViewport';
 import type { ActivityViewport } from '../hooks/useTaskActivity';
 
@@ -55,6 +55,18 @@ const reminderOptions = [
 ] as const;
 
 type StepMutation = { kind: 'completion' } | { kind: 'title'; expectedTitle: string };
+type PendingVerification = StepVerification & { confirmedRemoved?: boolean };
+
+function createStepEdits() {
+  return {
+    appended: new Map<number, Pick<TaskStepDto, 'isComplete' | 'completedAt'> | undefined>(),
+    recoveringAppend: undefined as TaskStepDto | undefined,
+    verified: new Map<number, { row: TaskStepDto; attempt: StepVerification }>(),
+    unavailable: new Set<number>(),
+    titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Map<number, PendingVerification>(),
+    previous: new Map<number, TaskStepDto>(), failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>(),
+  };
+}
 
 type TaskDrawerProps = {
   api?: KanbanApi;
@@ -135,7 +147,7 @@ type TaskDrawerProps = {
   canLoadPreviousSteps?: boolean;
   stepsRetryAt?: number;
   stepsAccessDenied?: boolean;
-  onStepViewportReader?: (read: ((excludedId?: number) => StepViewport | null) | null) => void;
+  onStepViewportReader?: (read: ((excludedId?: number) => StepViewport | null) | null, recovery?: ReadStepRecovery) => void;
   onLoadPreviousSteps?: () => void;
   onLoadMoreSteps?: (anchor?: ViewportAnchor) => void;
   onRestartSteps?: () => void;
@@ -149,16 +161,17 @@ type ChecklistRowActions = {
   remove: (step: TaskStepDto) => void;
 };
 
-const TaskChecklistRow = memo(function TaskChecklistRow({ step, disabled, uncertain, actions }: {
+const TaskChecklistRow = memo(function TaskChecklistRow({ step, disabled, uncertain, verifying, actions }: {
   step: TaskStepDto;
   disabled: boolean;
   uncertain: boolean;
+  verifying: boolean;
   actions: ChecklistRowActions;
 }) {
   return (
     <Box className="task-editor-step-row" data-step-id={step.id || undefined}>
       <Checkbox
-        disabled={disabled || uncertain}
+        disabled={disabled || uncertain || verifying}
         checked={step.isComplete}
         className="task-editor-step-checkbox"
         slotProps={{ input: { 'aria-label': `Complete step: ${step.title || 'Untitled step'}` } }}
@@ -175,7 +188,7 @@ const TaskChecklistRow = memo(function TaskChecklistRow({ step, disabled, uncert
         value={step.title}
       />
       <IconButton
-        disabled={disabled}
+        disabled={disabled || verifying}
         className="task-editor-step-delete"
         aria-label={`Delete step: ${step.title || 'Untitled step'}`}
         color="error"
@@ -315,10 +328,20 @@ export function TaskDrawer({
   const [stepLocalError, setStepLocalError] = useState('');
   const [uncertainSteps, setUncertainSteps] = useState<TaskStepDto[]>([]);
   const [uncertainTask, setUncertainTask] = useState(false);
-  const acceptedTaskId = useRef<number | undefined>(undefined);
-  const stepScope = useMemo(() => ({}), [api, workspaceId, task?.id, open]);
-  const stepEdits = useMemo(() => ({ titles: new Map<number, string>(), pending: new Set<number>(), uncertain: new Set<number>(), previous: new Map<number, TaskStepDto>(),
-    failed: new Map<number, StepMutation>(), conflicts: new Map<number, string>() }), [stepScope]);
+  const acceptedTask = useRef<{
+    id: number; api: typeof api; workspaceId: typeof workspaceId; edits: ReturnType<typeof createStepEdits>;
+  } | null>(null);
+  const stepScope = useMemo(() => {
+    // A create receipt can arrive before step writes settle. Keep their mutation
+    // type and uncertain outcome only for that draft's transition to its saved ID.
+    const saved = acceptedTask.current;
+    const edits = saved && open && saved.id === task?.id && saved.api === api && saved.workspaceId === workspaceId
+      ? saved.edits : createStepEdits();
+    return { edits };
+  }, [api, workspaceId, task?.id, open]);
+  const stepEdits = stepScope.edits;
+  const [retryOwner, setRetryOwner] = useState<typeof stepScope>();
+  const retryingSteps = retryOwner === stepScope;
   const stepOwner = useRef(stepScope);
   stepOwner.current = stepScope;
   const acceptedStepScope = useRef(stepScope);
@@ -327,6 +350,40 @@ export function TaskDrawer({
   const restoredStepAnchor = useRef<StepViewport | undefined>(undefined);
   const stepsCoolingDown = useRetryDeadline(stepsRetryAt);
   const stepWritesDisabled = isBusy || stepsAccessDenied || stepsRefreshRequired || stepsCoolingDown;
+  const forgetRemovedStep = (id: number) => {
+    editedSteps.current.delete(id);
+    stepEdits.verified.delete(id);
+    stepEdits.unavailable.delete(id);
+    stepEdits.appended.delete(id);
+    stepEdits.titles.delete(id);
+    stepEdits.conflicts.delete(id);
+    if (stepEdits.recoveringAppend?.id === id) stepEdits.recoveringAppend = undefined;
+    stepEdits.failed.delete(id);
+    stepEdits.previous.delete(id);
+    stepEdits.uncertain.delete(id);
+  };
+  const readAppendRecovery = () => {
+    const step = stepEdits.recoveringAppend;
+    if (!step) return;
+    // A read already underway can still confirm deletion after verification returns
+    // with a retained title. A new write or a different owner ends that recovery.
+    const current = () => stepOwner.current === stepScope && stepEdits.recoveringAppend === step
+      && editedSteps.current.has(step.id);
+    if (!current() || !stepEdits.uncertain.has(step.id)) return;
+    return { step, removed: () => {
+      if (!current()) return;
+      if (stepEdits.titles.has(step.id)) {
+        // Keep the draft retryable, but invalidate any read started before this removal.
+        stepEdits.uncertain.set(step.id, { confirmedRemoved: true });
+        stepEdits.conflicts.delete(step.id);
+        stepEdits.unavailable.add(step.id);
+        setStepLocalError('The step is no longer in the checklist. Your edited title is still here.');
+        return;
+      }
+      forgetRemovedStep(step.id);
+      setStepLocalError('The step was removed. Your remaining drafts are preserved.');
+    } };
+  };
   useEffect(() => {
     onStepViewportReader?.((excludedId) => {
       const panel = stepSection.current;
@@ -336,9 +393,16 @@ export function TaskDrawer({
       const id = Number(focused?.getAttribute('data-step-id'));
       return { ...anchor, inputVersion: stepInputVersion.current,
         pinnedIds: focused && panel?.contains(focused) && id !== excludedId ? [id] : [] };
+    }, () => {
+      if (!stepEdits.uncertain.size && !stepEdits.verified.size) return {};
+      const verifications = new Map(stepEdits.uncertain);
+      stepEdits.verified.forEach(({ attempt }, id) => {
+        if (!verifications.has(id)) verifications.set(id, attempt);
+      });
+      return { append: readAppendRecovery(), verifications };
     });
     return () => onStepViewportReader?.(null);
-  }, [onStepViewportReader]);
+  }, [onStepViewportReader, stepScope]);
   useLayoutEffect(() => {
     if (!stepRestoration) { restoredStepAnchor.current = undefined; return; }
     const renderedIds = stepDrafts.filter(item => item.id > 0).map(item => item.id);
@@ -423,10 +487,9 @@ export function TaskDrawer({
 
   useEffect(() => {
     acceptedStepScope.current = stepScope;
-    if (acceptedTaskId.current === task?.id && open) {
-      acceptedTaskId.current = undefined;
-      return;
-    }
+    const saved = acceptedTask.current;
+    acceptedTask.current = null;
+    if (saved?.edits === stepScope.edits) return;
     editedSteps.current.clear();
     setStepDrafts(steps);
     setNewStepTitle('');
@@ -435,14 +498,52 @@ export function TaskDrawer({
     setUncertainTask(false);
   }, [task?.id, open, api, workspaceId, stepScope]);
 
+  const withStepDraft = (snapshot: TaskStepDto) => {
+    // Verification covers just this row. Republishing the entire cached page
+    // would drop appends that were not present when that page was read.
+    const verified = stepEdits.verified.get(snapshot.id);
+    const step = verified && !verified.attempt.refreshed ? verified.row : snapshot;
+    const draft = editedSteps.current.get(step.id);
+    if (!draft) return step;
+    // Only a pending or unverified completion owns the checkbox. A local
+    // rename must not undo a teammate's completion when the page refreshes.
+    const localCompletion = stepEdits.previous.has(step.id) || stepEdits.failed.get(step.id)?.kind === 'completion';
+    if (localCompletion && !stepEdits.uncertain.get(step.id)?.hasAcceptedRow) return draft;
+    return stepEdits.titles.has(step.id) ? { ...step, title: draft.title } : step;
+  };
+
   useEffect(() => {
-    setStepDrafts(current => [...steps.map(step => editedSteps.current.get(step.id) ?? step), ...current.filter(step => !step.id)]);
+    for (const [id, verified] of stepEdits.verified) {
+      if (verified.attempt.refreshed || stepEdits.uncertain.get(id)?.hasAcceptedRow) stepEdits.verified.delete(id);
+    }
+    // The first read can predate appends even for an existing task. Keep receipts
+    // through that save, without pinning them across paging or access loss.
+    const wholeWindow = !stepsAccessDenied && !canLoadMoreSteps && !canLoadPreviousSteps;
+    const received = savingMode && wholeWindow ? new Map(stepEdits.appended) : undefined;
+    const missing = new Set(received?.keys());
+    // A partial page may have evicted the row while the newer title was retained.
+    const pending = stepEdits.recoveringAppend;
+    const titleDraft = wholeWindow && pending && stepEdits.uncertain.has(pending.id)
+      && stepEdits.titles.has(pending.id) && !steps.some(step => step.id === pending.id)
+      ? editedSteps.current.get(pending.id) : undefined;
+    if (titleDraft) missing.delete(titleDraft.id);
+    for (const step of steps) missing.delete(step.id);
+    setStepDrafts(current => [
+      ...steps.map(step => {
+        const completion = received?.get(step.id);
+        return withStepDraft(completion ? { ...step, ...completion } : step);
+      }),
+      ...current.filter(step => missing.has(step.id)),
+      ...(titleDraft ? [titleDraft] : []),
+      ...current.filter(step => !step.id),
+    ]);
   }, [steps]);
 
   // A save that leaves the drawer open (failure, or no-op) returns to the normal mode once the parent is idle;
   // a successful save keeps its mode through the close animation and resets on the next open.
   useEffect(() => {
     if (savingMode && open && !isBusy) {
+      stepEdits.appended.clear();
       setSavingMode(null);
     }
   }, [isBusy, open, savingMode]);
@@ -450,11 +551,23 @@ export function TaskDrawer({
   const columns = useMemo(() => (draft ? columnsByBoard.get(draft.boardId) ?? [] : []), [columnsByBoard, draft]);
   const boardName = boards.find((board) => board.id === draft?.boardId)?.name ?? '';
   const displayBoardName = resolvedBoardName || contextBoardName || boardName;
-  const completedSteps = stepDrafts.filter((step) => step.isComplete).length;
+  // A complete read can prove removal while the title stays visible for recovery.
+  // A missing page or failed lookup alone cannot invalidate a saved append.
+  const progressSteps = stepEdits.uncertain.size === 0 ? stepDrafts : stepDrafts.filter(step => {
+    const verification = stepEdits.uncertain.get(step.id);
+    return !verification?.confirmedRemoved || verification.hasAcceptedRow;
+  });
+  const completedSteps = progressSteps.filter(step => step.isComplete).length;
   const pendingSteps = stepDrafts.filter(step => !step.id);
-  const stepProgress = stepTotalCount != null && stepCompletedCount != null
+  // A page can include an append but predate its verified completion. Count
+  // the displayed rows only when they cover the whole server checklist.
+  const savedRows = progressSteps.length - pendingSteps.length;
+  const staleCounts = stepTotalCount != null && savedRows > stepTotalCount;
+  const wholeChecklist = !canLoadPreviousSteps && !canLoadMoreSteps && stepTotalCount != null
+    && savedRows >= stepTotalCount;
+  const stepProgress = !wholeChecklist && stepTotalCount != null && stepCompletedCount != null
     ? `${stepCompletedCount + pendingSteps.filter(step => step.isComplete).length}/${stepTotalCount + pendingSteps.length}`
-    : onLoadMoreSteps && draft?.id ? 'Loading counts' : `${completedSteps}/${stepDrafts.length}`;
+    : !wholeChecklist && onLoadMoreSteps && draft?.id ? 'Loading counts' : `${completedSteps}/${progressSteps.length}`;
   const metadataControlsDisabled = isMetadataLoading || Boolean(metadataError);
   const boardSelectValue = draft && boards.some((board) => board.id === draft.boardId) ? draft.boardId : '';
   const columnSelectValue = draft && columns.some((column) => column.columnName === draft.category) ? draft.category : '';
@@ -479,7 +592,7 @@ export function TaskDrawer({
   }, [taskLists]);
 
   const save = async () => {
-    if (!draft) return;
+    if (!draft || retryingSteps) return;
     if (!draft.title.trim()) {
       setTitleError(true);
       titleInput.current?.focus();
@@ -507,12 +620,36 @@ export function TaskDrawer({
       },
       stepDrafts.filter((step) => step.id === 0),
       {
-        saveFailed: error => setSaveLocalError(error instanceof Error ? error.message : 'The task was not saved. Your draft is retained.'),
+        saveFailed: error => {
+          if (stepOwner.current.edits !== stepEdits) return;
+          setSaveLocalError(error instanceof Error ? error.message : 'The task was not saved. Your draft is retained.');
+        },
+        stepsRefreshed: rows => {
+          if (stepOwner.current.edits !== stepEdits || !stepEdits.appended.size) return;
+          // Unlike the initial page, this complete read began after the last write.
+          // Retire receipts even if React already rendered that page during Save.
+          const removed = new Set(stepEdits.appended.keys());
+          for (const row of rows) removed.delete(row.id);
+          for (const id of removed) forgetRemovedStep(id);
+          stepEdits.appended.clear();
+          // This page can also supersede a successful completion, even when no IDs changed.
+          setStepDrafts(current => [
+            ...rows.map(withStepDraft),
+            ...current.filter(step => !step.id),
+          ]);
+        },
         taskSaved: saved => {
-          if (draft.id !== saved.id) acceptedTaskId.current = saved.id;
+          if (stepOwner.current.edits !== stepEdits) return;
+          if (draft.id === 0 && saved.id > 0)
+            acceptedTask.current = { id: saved.id, api, workspaceId, edits: stepEdits };
           setDraft(saved);
         },
         stepSaved: (original, saved, needsUpdate) => {
+          if (stepOwner.current.edits !== stepEdits) return;
+          // A separate completion receipt supersedes the initial page's checkbox.
+          const confirmed = stepEdits.appended.has(saved.id) && !needsUpdate;
+          stepEdits.appended.set(saved.id, confirmed
+            ? { isComplete: saved.isComplete, completedAt: saved.completedAt } : undefined);
           if (needsUpdate) {
             editedSteps.current.set(saved.id, saved);
             stepEdits.failed.set(saved.id, { kind: 'completion' });
@@ -524,13 +661,22 @@ export function TaskDrawer({
             stepEdits.previous.delete(saved.id);
             setStepLocalError('');
           }
-          setStepDrafts(current => current.map(item => item === original || item.id === saved.id ? saved : item));
+          setStepDrafts(current => {
+            // A concurrent page read may already show the append. Keep its server
+            // position and remove only the draft that produced this receipt.
+            const rows = current.some(item => item.id === saved.id)
+              ? current.filter(item => item !== original) : current;
+            return rows.map(item => item === original || item.id === saved.id ? saved : item);
+          });
         },
         stepCompletionFailed: (step, error) => {
+          if (stepOwner.current.edits !== stepEdits) return;
           rejectStepMutation(step, { kind: 'completion' }, error);
+          if (stepEdits.uncertain.has(step.id)) stepEdits.recoveringAppend = step;
           setStepLocalError(error instanceof Error ? error.message : 'The completion change could not be confirmed.');
         },
         uncertain: step => {
+          if (stepOwner.current.edits !== stepEdits) return;
           if (step) setUncertainSteps(current => [...current, step]);
           else setUncertainTask(true);
           setStepLocalError(step
@@ -577,6 +723,7 @@ export function TaskDrawer({
   };
 
   const acceptStepReceipt = (step: TaskStepDto, saved: TaskStepDto, mutation: StepMutation) => {
+    stepEdits.verified.delete(step.id);
     stepEdits.failed.delete(step.id);
     if (mutation.kind === 'title') stepEdits.conflicts.delete(step.id);
     const draft = editedSteps.current.get(step.id);
@@ -602,7 +749,7 @@ export function TaskDrawer({
     const status = (error as { status?: number } | null)?.status;
     const titleConflict = mutation.kind === 'title'
       && (error as { code?: string } | null)?.code === 'step_title_changed';
-    if (titleConflict || !(status && status >= 400 && status < 500 && status !== 408)) stepEdits.uncertain.add(step.id);
+    if (titleConflict || !(status && status >= 400 && status < 500 && status !== 408)) stepEdits.uncertain.set(step.id, {});
     else if (mutation.kind === 'completion') {
       const previous = stepEdits.previous.get(step.id);
       if (previous) {
@@ -615,22 +762,41 @@ export function TaskDrawer({
     }
   };
 
-  const persistStep = async (step: TaskStepDto,
-    mutation: StepMutation = {
+  const persistStep = async (step: TaskStepDto, requestedMutation?: StepMutation) => {
+    const mutation: StepMutation = requestedMutation ?? {
       kind: 'title', expectedTitle: stepEdits.titles.get(step.id) ?? step.title,
-    }) => {
+    };
     const owner = stepScope;
     if (stepOwner.current !== owner || stepWritesDisabled || stepEdits.pending.has(step.id)) return;
+    const prior = stepEdits.uncertain.get(step.id);
+    const reconciling = Boolean(prior);
+    const recovery = stepEdits.recoveringAppend?.id === step.id;
+    if (recovery && !reconciling) stepEdits.recoveringAppend = undefined;
+    // Each attempt has its own identity. A newer page can supersede this
+    // read, while removal or discard invalidates even a late error.
+    // Keep the last accepted display on failure, but never reuse an old
+    // response as proof for a new retry.
+    const verification: PendingVerification = {
+      hasAcceptedRow: prior?.hasAcceptedRow,
+      confirmedRemoved: prior?.confirmedRemoved,
+    };
+    const verificationSuperseded = () => stepEdits.uncertain.get(step.id) !== verification;
     stepEdits.pending.add(step.id);
     setStepLocalError('');
     try {
       // An uncertain write is reconciled by reading; this action never replays it.
-      if (stepEdits.uncertain.has(step.id)) {
+      if (reconciling) {
+        stepEdits.uncertain.set(step.id, verification);
         if (!api || !workspaceId) throw new Error('Reopen the task to reconcile this step.');
-        const current = await api.getOwnedStep(step.taskId, workspaceId, step.id);
-        if (stepOwner.current !== owner) return;
+        const owned = await api.getOwnedStep(step.taskId, workspaceId, step.id);
+        if (stepOwner.current !== owner || verificationSuperseded()) return;
+        const current = verification.refreshed ?? owned;
+        if (verification.refreshed) stepEdits.verified.delete(step.id);
+        else stepEdits.verified.set(step.id, { row: current, attempt: verification });
+        stepEdits.unavailable.delete(step.id);
         stepEdits.uncertain.delete(step.id);
         const hasDraft = stepEdits.titles.has(step.id);
+        if (recovery && !hasDraft) stepEdits.recoveringAppend = undefined;
         const retained = { ...current, title: hasDraft ? editedSteps.current.get(step.id)?.title ?? current.title : current.title };
         if (hasDraft) {
           editedSteps.current.set(step.id, retained);
@@ -647,7 +813,16 @@ export function TaskDrawer({
       acceptStepReceipt(step, saved, mutation);
     } catch (error) {
       if (stepOwner.current !== owner) return;
-      rejectStepMutation(step, mutation, error);
+      // A failed read cannot establish whether the original write was rejected.
+      if (reconciling && verificationSuperseded()) return;
+      if (!reconciling) rejectStepMutation(step, mutation, error);
+      // A step can disappear between a successful verification and the next rename.
+      // Keep the draft. Retry must read before writing, even if the row is off-page.
+      if ((reconciling || mutation.kind === 'title') && (error as { status?: number } | null)?.status === 404) {
+        stepEdits.unavailable.add(step.id);
+        if (!reconciling) stepEdits.uncertain.set(step.id, {});
+        stepEdits.conflicts.delete(step.id);
+      }
       setStepLocalError(error instanceof Error ? error.message : 'The step was not saved. Your draft is retained.');
     } finally {
       stepEdits.pending.delete(step.id);
@@ -678,6 +853,7 @@ export function TaskDrawer({
         if (step.id) await onDeleteStep(step, readViewportAnchor(stepSection.current, 'data-step-id', step.id));
         if (stepOwner.current !== owner) return;
         editedSteps.current.delete(step.id);
+        stepEdits.verified.delete(step.id);
         setUncertainSteps(current => current.filter(item => item !== step));
         setStepDrafts(current => current.filter(item => item !== step && (!step.id || item.id !== step.id)));
       } catch (error) {
@@ -1121,6 +1297,20 @@ export function TaskDrawer({
                   {stepsLoading && <LinearProgress aria-label="Loading steps" sx={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 2 }} />}
                 </Stack>
                 {(stepsError || stepLocalError) && <Alert severity="error">{stepLocalError || stepsError}</Alert>}
+                {!stepsAccessDenied && [...stepEdits.unavailable].map(id => {
+                  const entry = editedSteps.current.get(id);
+                  if (!entry) return null;
+                  return <Alert severity="warning" key={id}>
+                    Could not verify “{entry.title}”. Discarding this local edit will not delete a saved step.
+                    <Button disabled={stepWritesDisabled || retryingSteps || stepEdits.pending.has(id)} onClick={() => {
+                      if (stepOwner.current !== stepScope || stepEdits.pending.has(id) || !stepEdits.unavailable.has(id)) return;
+                      forgetRemovedStep(id);
+                      const saved = steps.find(step => step.id === id);
+                      setStepDrafts(rows => rows.flatMap(row => row.id !== id ? [row] : saved ? [saved] : []));
+                      setStepLocalError(editedSteps.current.size ? 'Review your other unsaved steps.' : '');
+                    }}>Discard local edit</Button>
+                  </Alert>;
+                })}
                 {[...stepEdits.conflicts].map(([id, currentTitle]) => <Alert severity="warning" key={id}>
                   Current saved title: “{currentTitle}”. Your title draft is retained.
                   <Button disabled={stepWritesDisabled} onClick={async () => {
@@ -1137,9 +1327,20 @@ export function TaskDrawer({
                     setStepLocalError('');
                   }}>Use current title</Button>
                 </Alert>)}
-                {stepLocalError && editedSteps.current.size > 0 && <Button disabled={stepWritesDisabled} onClick={async () => {
-                  for (const entry of [...editedSteps.current.values()])
-                    if (!stepEdits.conflicts.has(entry.id)) await persistStep(entry, stepEdits.failed.get(entry.id));
+                {(retryingSteps || (stepLocalError && editedSteps.current.size > 0)) && <Button
+                  disabled={stepWritesDisabled || retryingSteps} aria-busy={retryingSteps} onClick={async () => {
+                  setRetryOwner(stepScope);
+                  try {
+                    for (const [id, entry] of [...editedSteps.current]) {
+                      // Retry only the exact edits the user chose, never a newer draft.
+                      if (entry === editedSteps.current.get(id) && !stepEdits.conflicts.has(id))
+                        await persistStep(entry, stepEdits.failed.get(id));
+                    }
+                    if (stepOwner.current === stepScope && editedSteps.current.size)
+                      setStepLocalError(message => message || 'Review your remaining unsaved steps.');
+                  } finally {
+                    setRetryOwner(owner => owner === stepScope ? undefined : owner);
+                  }
                 }}>Retry unsaved steps</Button>}
                 <Stack className="task-editor-step-list" spacing={0.75}
                   role="group" aria-label="Checklist steps" aria-busy={stepsLoading} tabIndex={onLoadMoreSteps ? 0 : undefined}
@@ -1152,14 +1353,14 @@ export function TaskDrawer({
                   <Stack ref={stepSection} spacing={0.75}>
                   {visibleStepDrafts.map((step) => (
                     <TaskChecklistRow key={`${step.id}-${step.position}`} step={step} disabled={stepWritesDisabled}
-                      uncertain={uncertainSteps.includes(step)} actions={stepRowActions} />
+                      uncertain={uncertainSteps.includes(step)} verifying={stepEdits.uncertain.has(step.id)} actions={stepRowActions} />
                   ))}
                   </Stack>
                   {onLoadMoreSteps && <ScrollContinuation state={{ hasMore: canLoadMoreSteps, loading: stepsLoading,
                     error: stepsError, refreshRequired: stepsRefreshRequired, retryAt: stepsRetryAt }} label="steps" silentLoading
                     more={() => onLoadMoreSteps(readViewportAnchor(stepSection.current, 'data-step-id'))} />}
                 </Stack>
-                {stepTotalCount != null && <Typography variant="caption">{steps.length} of {stepTotalCount} saved steps loaded</Typography>}
+                {!staleCounts && stepTotalCount != null && <Typography variant="caption">{steps.length} of {stepTotalCount} saved steps loaded</Typography>}
                 {(canLoadPreviousSteps || canLoadMoreSteps) && <Stack direction="row" spacing={1}>
                   {canLoadPreviousSteps && onLoadPreviousSteps && <Button disabled={stepsLoading || stepsCoolingDown || Boolean(stepsError) || stepsRefreshRequired}
                     onClick={onLoadPreviousSteps}>Earlier steps</Button>}
@@ -1497,7 +1698,7 @@ export function TaskDrawer({
             </Stack>
 
             <Box className={showAsNew ? 'task-editor-footer new-task' : 'task-editor-footer'}>
-              <Button className="task-editor-save-action" disabled={isBusy} onClick={save} variant="contained">
+              <Button className="task-editor-save-action" disabled={isBusy || retryingSteps} onClick={save} variant="contained">
                 {isSaving ? 'Saving…' : 'Save'}
               </Button>
               <Box className="task-editor-secondary-actions">

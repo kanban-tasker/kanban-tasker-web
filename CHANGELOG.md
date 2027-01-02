@@ -1,5 +1,13 @@
 # Changes
 
+## 0.2.0
+
+The web client advances to 0.3.0. Checklist edits now survive more interruptions, including a late response from another page of steps or a missing save confirmation. If a step disappears while you edit it, you can recover the draft.
+
+Each release now includes a downloadable [dependency inventory](docs/releases.md).
+
+The Kanban Tasker web app is now open source. Go to **Account → Updates** to [view the source on GitHub](https://github.com/kanban-tasker/kanban-tasker-web) and find the contribution guide.
+
 ## 0.1.0
 
 Kora treats a blank or whitespace-only regional policy version as unavailable and keeps the unsent draft until the server returns a valid decision.

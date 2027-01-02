@@ -272,7 +272,7 @@ function formatMinuteLabel(minute: number) {
   const hour = Math.floor(minute / 60);
   const minutes = minute % 60;
   const options: Intl.DateTimeFormatOptions = minutes === 0 ? { hour: 'numeric' } : { hour: 'numeric', minute: '2-digit' };
-  return new Intl.DateTimeFormat(undefined, options).format(new Date(2026, 0, 1, hour, minutes));
+  return new Intl.DateTimeFormat(undefined, options).format(new Date(2027, 0, 1, hour, minutes));
 }
 
 export function priorityClass(occurrence: ScheduleOccurrenceDto) {

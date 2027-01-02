@@ -180,6 +180,10 @@ for (const theme of ['dark', 'light']) for (const width of [1280, 768, 390, 320]
     await expect(row.locator('button button, button input')).toHaveCount(0);
     await row.getByText('Checklist step 1', { exact: true }).click();
     const draft = page.getByLabel('Independent task draft');
+    await expect(draft).toHaveValue(/^Agenda title/);
+    await draft.fill('Open again from the keyboard');
+    await row.getByRole('button', { name: /^Agenda title/ }).press('Enter');
+    await expect(draft).toHaveValue(/^Agenda title/);
     await draft.fill('Unsent draft survives checkbox and display changes');
     failRefresh = true;
     await row.getByRole('checkbox', { name: 'Complete: Checklist step 1', exact: true }).focus();
