@@ -8,8 +8,8 @@ import { AccountSectionNavigation } from './AccountSectionNavigation';
 import { ConnectedAppsSection } from './ConnectedAppsSection';
 import { AccountImportSection } from './AccountImportSection';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Apple, Bell, CalendarDays, Check, ChevronDown, CreditCard, LayoutGrid, Link2, LogOut, Megaphone, Minus, Trash2, TriangleAlert, Unlink, UserRound } from 'lucide-react';
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Paper, Radio, RadioGroup, Snackbar, Stack, Switch, TextField, Tooltip, Typography } from '@mui/material';
+import { Apple, Bell, CalendarDays, Check, ChevronDown, CreditCard, ExternalLink, LayoutGrid, Link2, LogOut, Megaphone, Minus, Trash2, TriangleAlert, Unlink, UserRound } from 'lucide-react';
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Link, Paper, Radio, RadioGroup, Snackbar, Stack, Switch, TextField, Tooltip, Typography } from '@mui/material';
 import { KanbanApi, KanbanApiAuthError, KanbanApiError } from '../../services/kanbanApi';
 import type { AccountDeletionSummary, GoogleChallenge, IdentityLinkResponse, KanbanAuthUser } from '../../services/kanbanApi';
 import type { AttachmentStorageUsage, BillingAiCredits, BillingEntitlements, BillingPlan, BillingStatus, BillingUsageSummary, NotificationPreferencesDto, NotificationPushConfigDto, NotificationPushEndpointDto } from '../../models/kanban';
@@ -1527,6 +1527,17 @@ export function AccountPage({
         <Megaphone aria-hidden="true" size={24} />
         <Box>
           <Typography variant="h2">Updates</Typography>
+          <Typography color="text.secondary">
+            The Kanban Tasker web app is now open source.{' '}
+            <Link
+              href="https://github.com/kanban-tasker/kanban-tasker-web"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View source on GitHub (opens in a new tab)"
+            >
+              View source on GitHub{'\u00a0'}<ExternalLink aria-hidden="true" size="0.9em" />
+            </Link>
+          </Typography>
           <Typography color="text.secondary">
             Send feedback to the administrator of this installation.
           </Typography>

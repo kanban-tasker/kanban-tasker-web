@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+The Kanban Tasker web app is now open source. Go to **Account → Updates** to [view the source on GitHub](https://github.com/kanban-tasker/kanban-tasker-web) and find the contribution guide.
+
 ## 0.1.0
 
 Kora treats a blank or whitespace-only regional policy version as unavailable and keeps the unsent draft until the server returns a valid decision.
